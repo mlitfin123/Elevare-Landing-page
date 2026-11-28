@@ -1,3 +1,4 @@
+import { buildProfessionalRouteMetadata } from "@/lib/professional-route-metadata";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LocalizedHomePage } from "@/components/localization/LocalizedHomePage";
@@ -27,7 +28,6 @@ import { ProfessionalRecruitmentLanding } from "@/components/marketplace/Profess
 import { StructuredData } from "@/components/StructuredData";
 import {
   LocalizedProfessionalRoutePage,
-  buildProfessionalRouteMetadata,
 } from "@/app/professionals/[slug]/page";
 import {
   areLocalizedRoutesEnabled,

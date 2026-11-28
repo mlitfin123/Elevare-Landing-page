@@ -260,6 +260,7 @@ test("directory and category routes return server-side noindex metadata for filt
   );
 
   assert.match(directorySource, /robots: filtered \? \{ index: false, follow: true \}/);
-  assert.match(routeSource, /!isIndexable \|\| filteredSearch/);
+  assert.match(readFileSync(new URL("../lib/professional-route-metadata.ts", import.meta.url), "utf8"), /!isIndexable \|\| filteredSearch/);
+  assert.match(routeSource, /buildProfessionalRouteMetadata\(slug, "en", hasMarketplaceFilterSearchParams/);
   assert.match(localizedSource, /filteredSearch[\s\S]*index: false, follow: true/);
 });

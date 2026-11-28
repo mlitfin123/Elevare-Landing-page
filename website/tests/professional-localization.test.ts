@@ -174,7 +174,7 @@ test("localized professional SEO has alternates and private account routes remai
   const localizedRouteSource = readProjectFile("app/[locale]/[[...slug]]/page.tsx");
   const sitemapSource = readProjectFile("scripts/generate-sitemaps.ts");
 
-  assert.match(profileSource, /localizedAlternates: locale !== "en"/);
+  assert.match(readProjectFile("lib/professional-route-metadata.ts"), /localizedAlternates: locale !== "en"/);
   assert.match(profileSource, /localizeProfessionalPath\(`\/professionals\/\$\{professional\.profileSlug\}`/);
   assert.match(localizedRouteSource, /page: "account"/);
   assert.match(localizedRouteSource, /page: "professional-account"/);
