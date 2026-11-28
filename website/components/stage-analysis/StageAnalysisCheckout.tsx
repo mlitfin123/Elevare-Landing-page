@@ -1,5 +1,7 @@
 "use client";
 
+import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal";
+
 import { PosingRequestError } from "@/lib/posing-request-error";
 
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
@@ -96,6 +98,7 @@ export function StageAnalysisCheckout({
         method: "POST",
         headers: { "Content-Type": "application/json", "X-StageLab-Locale": locale },
         body: JSON.stringify({
+          legalVersions: { termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION },
           product,
           division,
           competitionStatus: isComplete ? competitionStatus : "assessing",
@@ -141,6 +144,7 @@ export function StageAnalysisCheckout({
         {isComplete && competitionStatus === "preparing" ? <label className="field"><span className="field-label">{messages.weeksOut}</span><input type="number" min="0" max="60" step="1" inputMode="numeric" value={weeksOut} onChange={(event) => setWeeksOut(event.target.value)} required /></label> : null}
         <label className="field field-full"><span className="field-label">{messages.context} <span className="field-optional">{messages.optional}</span></span><textarea maxLength={400} value={optionalContext} onChange={(event) => setOptionalContext(event.target.value)} placeholder={messages.contextPlaceholder} /></label>
       </div>
+      <p className="fine-print">{messages.mediaDisclosure} <a href={localizePathname("/privacy-policy/", locale)} hrefLang={locale}>{messages.privacyPolicy}</a></p>
       <div className="quick-analysis-consents">
         <label className="quick-analysis-check"><input type="checkbox" checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)} /><span>{messages.age}</span></label>
         <label className="quick-analysis-check"><input type="checkbox" checked={aiConsentConfirmed} onChange={(event) => setAiConsentConfirmed(event.target.checked)} /><span>{messages.ai}</span></label>

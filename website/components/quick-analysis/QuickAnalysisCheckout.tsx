@@ -1,5 +1,7 @@
 "use client";
 
+import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal";
+
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
 import { loadStripe } from "@stripe/stripe-js";
 import { useSearchParams } from "next/navigation";
@@ -141,6 +143,7 @@ export function QuickAnalysisCheckout({ locale, messages }: { locale: Locale; me
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          legalVersions: { termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION },
           analysisMode,
           division,
           competitionStatus: analysisMode === "physique_check" ? "assessing" : competitionStatus,

@@ -338,7 +338,7 @@
           This Privacy Policy describes how Elevare Fit LLC collects, uses, discloses, and safeguards
           information when you use our mobile applications, websites, and related services.
         </p>
-        <div class="meta">Last updated September 11, 2026</div>
+        <div class="meta">Last updated November 28, 2026</div>
       </section>
 
       <div class="policy-grid">
@@ -398,9 +398,9 @@
           <ul>
             <li>Selected analysis mode, competition or comparison division, competition status, weeks out where provided, and optional short context submitted for a one-time analysis</li>
             <li>Current physique photos submitted after checkout and transmitted for transient AI processing where a physique analysis is purchased</li>
-            <li>A short posing video and browser-extracted frames uploaded directly to StageLab private temporary storage where a posing analysis is purchased</li>
+            <li>For a posing analysis, the original video stays on your device. Extracted JPEG frames are sent to StageLab upload URLs for AI processing. The website and StageLab also receive the original video filename, type, size, duration, and frame metadata.</li>
             <li>Structured analysis results, payment and entitlement status, retry status, model and request identifiers, and limited operational usage information</li>
-            <li>ElevareFit does not retain submitted analysis photos, videos, or frames and does not place them in its database, cloud storage, application filesystem, analytics, or result record</li>
+            <li>The website analysis handlers do not save submitted photos or frames in the website database or result record. This is separate from media sent to StageLab or an AI provider and from saved report text, payment, and operational records.</li>
           </ul>
           <p class="subhead">F. Device, Usage, and Analytics Data</p>
           <ul>
@@ -451,11 +451,7 @@
             support the relevant product feature and is subject to that provider's terms and privacy practices.
           </p>
           <p>
-            For StageLab one-time analyses, submitted photos, posing-video frames, and the minimum context needed for
-            the requested visual assessment are processed by the applicable AI service provider. Posing videos and
-            browser-extracted frames are uploaded directly to StageLab private temporary storage. ElevareFit does not
-            retain submitted analysis media after the request succeeds or fails. The validated text and numeric result
-            may be retained briefly so the customer can retrieve it.
+            For StageLab one-time web analyses, the original posing video is not uploaded. Browser-extracted JPEG frames go to StageLab upload URLs for analysis. For the physique component, prepared photos pass through the website server to the OpenAI Responses API with the assessment context; the handler clears its image buffers when the request finishes or fails. This does not establish deletion of copies held by service providers. Provider retention is subject to the applicable provider terms and account settings.
           </p>
         </section>
 
@@ -499,11 +495,7 @@
             closure where reasonably necessary for these purposes. Retention periods may vary by data type.
           </p>
           <p>
-            StageLab one-time analysis results are available for retrieval for up to 72 hours. ElevareFit does not
-            retain submitted analysis photos, videos, or frames. StageLab temporarily stores posing media for the
-            requested processing and removes it through its cleanup process. Payment, entitlement, fraud-prevention,
-            support, and other operational records may be retained as reasonably necessary for accounting, legal,
-            security, dispute-resolution, and service-delivery purposes.
+            Browser access to StageLab one-time web results expires 72 hours after verified payment activates the analysis. This access limit is not a deletion deadline for frames, upload metadata, or every copy of a report. Upload metadata includes the original video filename, type, size and duration, and frame timestamps, dimensions and sizes. StageLab receives this metadata before frame uploads complete, so it can receive metadata even if no frame upload finishes. We have not established a retention or deletion period for StageLab frames or upload metadata after success, failure, or an incomplete or abandoned upload. Closing the page or retrying does not confirm deletion of previously submitted frames or metadata. Report text and scores are separate from uploaded frames and upload metadata. Payment, entitlement, fraud-prevention, support, and other operational records may be retained as reasonably necessary for accounting, legal, security, dispute-resolution, and service-delivery purposes.
           </p>
         </section>
 

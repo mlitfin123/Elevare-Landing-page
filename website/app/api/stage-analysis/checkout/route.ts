@@ -1,7 +1,7 @@
 import { resolvePosingGenerationLocale } from "@/lib/posing-locale";
 import { posingErrorResponse } from "@/lib/posing-server-errors";
 import { NextResponse } from "next/server";
-import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal";
+import { resolveCheckoutLegalVersions } from "@/lib/checkout-legal-versions";
 import { parseQuickAnalysisLocale, resolveQuickAnalysisGenerationLocale, getStripeCheckoutLocale } from "@/lib/quick-analysis-locale";
 import { normalizeQuickAnalysisSource } from "@/lib/quick-analysis-attribution";
 import {
@@ -54,6 +54,7 @@ export async function POST(request: Request) {
     const supabase = getQuickAnalysisSupabase();
     await enforceQuickAnalysisRateLimit(request, "checkout", supabase);
     const payload = await request.json() as Record<string, unknown>;
+    const legalVersions = resolveCheckoutLegalVersions(payload);
     const requestedLocale = parseQuickAnalysisLocale(payload.locale) ?? "en";
     const source = normalizeQuickAnalysisSource(typeof payload.source === "string" ? payload.source : null);
     const parsed = stageAnalysisCheckoutSchema.parse({
@@ -84,7 +85,7 @@ export async function POST(request: Request) {
         ageConfirmed: true,
         aiConsentConfirmed: true,
       },
-      { termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION },
+      legalVersions,
       { hash: hashQuickAnalysisToken(checkoutNonce), expiresAt: checkoutNonceExpiresAt.toISOString() },
       generationLocale,
       parsed.product,

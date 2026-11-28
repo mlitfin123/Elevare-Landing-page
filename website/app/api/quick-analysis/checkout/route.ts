@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal";
+import { resolveCheckoutLegalVersions } from "@/lib/checkout-legal-versions";
 import { separateQuickAnalysisAttribution } from "@/lib/quick-analysis-attribution";
 import { parseQuickAnalysisContext } from "@/lib/quick-analysis-schema";
 import {
@@ -65,12 +65,14 @@ export async function POST(request: Request) {
     const supabase = getQuickAnalysisSupabase();
     await enforceQuickAnalysisRateLimit(request, "checkout", supabase);
     const payload = await request.json() as Record<string, unknown>;
+    const legalVersions = resolveCheckoutLegalVersions(payload);
     const requestedLocale = parseQuickAnalysisLocale(payload.locale);
     if (!requestedLocale) {
       throw new QuickAnalysisServerError("INVALID_LOCALE", "The selected language is not supported.");
     }
     const payloadWithoutLocale = { ...payload };
     delete payloadWithoutLocale.locale;
+    delete payloadWithoutLocale.legalVersions;
     const { contextPayload, source } = separateQuickAnalysisAttribution(payloadWithoutLocale);
     const context = parseQuickAnalysisContext(contextPayload);
     const generationLocale = resolveQuickAnalysisGenerationLocale(requestedLocale);
@@ -78,10 +80,7 @@ export async function POST(request: Request) {
     const priceId = await verifyConfiguredQuickAnalysisPrice(stripe);
     const checkoutNonce = generateQuickAnalysisToken();
     const checkoutNonceExpiresAt = new Date(Date.now() + CHECKOUT_SESSION_TTL_MS);
-    analysisId = await createQuickAnalysisCheckoutRecord(supabase, context, {
-      termsVersion: TERMS_VERSION,
-      privacyVersion: PRIVACY_VERSION,
-    }, {
+    analysisId = await createQuickAnalysisCheckoutRecord(supabase, context, legalVersions, {
       hash: hashQuickAnalysisToken(checkoutNonce),
       expiresAt: checkoutNonceExpiresAt.toISOString(),
     }, generationLocale);

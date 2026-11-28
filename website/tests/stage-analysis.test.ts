@@ -204,9 +204,9 @@ test("media bypasses ElevareFit persistence and interrupted uploads are recovera
   assert.match(experience, /createPosingFrameSignedUploadRequest/);
   assert.doesNotMatch(experience, /videoUpload|uploadCapability\(videoUpload|prepared\.file/);
   assert.match(experience, /posing_video_upload_completed/);
-  assert.match(messages, /Your original video stays on your device/);
-  assert.match(messages, /Tu video original permanece en tu dispositivo/);
-  assert.match(messages, /Seu vídeo original permanece no dispositivo/);
+  assert.match(messages, /Your original video stays in the browser/);
+  assert.match(messages, /Tu video original permanece en el navegador/);
+  assert.match(messages, /Seu vídeo original permanece no navegador/);
   assert.match(repository, /recoverStalePosingUpload/);
   assert.match(repository, /canResume:/);
   assert.match(service, /failedAnalysisId: retry \? row\.posing_analysis_id \?\? undefined/);
