@@ -26,9 +26,7 @@ import { ProfessionalOpportunitiesPanel } from "@/components/marketplace/Profess
 import { TrustSafetyPageContent } from "@/components/marketplace/TrustSafetyPageContent";
 import { ProfessionalRecruitmentLanding } from "@/components/marketplace/ProfessionalRecruitmentLanding";
 import { StructuredData } from "@/components/StructuredData";
-import {
-  LocalizedProfessionalRoutePage,
-} from "@/app/professionals/[slug]/page";
+import { LocalizedProfessionalRoutePage } from "@/components/marketplace/ProfessionalRouteContent";
 import {
   areLocalizedRoutesEnabled,
   getLocalizedRouteParams,

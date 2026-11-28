@@ -81,7 +81,7 @@ test("structured profile availability is localized", () => {
 test("professional languages flow through the approved public profile and remain locale-aware", () => {
   const migration = readProjectFile("../supabase/migrations/20260909120000_public_professional_languages.sql");
   const generator = readProjectFile("lib/marketplace-public-mapper.ts");
-  const profileSource = readProjectFile("app/professionals/[slug]/page.tsx");
+  const profileSource = readProjectFile("components/marketplace/ProfessionalRouteContent.tsx");
   const helpers = readProjectFile("lib/marketplace-helpers.ts");
 
   assert.match(migration, /profile\.languages/);
@@ -156,7 +156,7 @@ test("localized pricing keeps canonical amounts and currencies", () => {
 });
 
 test("professional-authored profile content remains verbatim", () => {
-  const profileSource = readProjectFile("app/professionals/[slug]/page.tsx");
+  const profileSource = readProjectFile("components/marketplace/ProfessionalRouteContent.tsx");
   const editorSource = readProjectFile("components/marketplace/ProfessionalProfileEditor.tsx");
 
   assert.match(profileSource, /<p>\{professional\.bio\}<\/p>/);
@@ -170,7 +170,7 @@ test("professional-authored profile content remains verbatim", () => {
 });
 
 test("localized professional SEO has alternates and private account routes remain noindex", () => {
-  const profileSource = readProjectFile("app/professionals/[slug]/page.tsx");
+  const profileSource = readProjectFile("components/marketplace/ProfessionalRouteContent.tsx");
   const localizedRouteSource = readProjectFile("app/[locale]/[[...slug]]/page.tsx");
   const sitemapSource = readProjectFile("scripts/generate-sitemaps.ts");
 

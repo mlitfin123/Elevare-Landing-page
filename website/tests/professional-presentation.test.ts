@@ -28,7 +28,7 @@ test("goals omit labels already displayed as specialties without changing select
 test("profile and card specialty initializers evaluate from saved selections", () => {
   const professional = { specialties: ["Fat Loss", "fat_loss", "General Fitness", "Strength Training", "Mobility"] };
   for (const [file, expected] of [
-    ["../app/professionals/[slug]/page.tsx", ["Fat Loss", "General Fitness", "Strength Training", "Mobility"]],
+    ["../components/marketplace/ProfessionalRouteContent.tsx", ["Fat Loss", "General Fitness", "Strength Training", "Mobility"]],
     ["../components/marketplace/ProfessionalCard.tsx", ["Fat Loss", "General Fitness", "Strength Training"]],
   ] as const) {
     const source = readFileSync(new URL(file, import.meta.url), "utf8");

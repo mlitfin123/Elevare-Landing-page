@@ -9,7 +9,7 @@ const readProjectFile = (relativePath: string) => fs.readFileSync(path.join(proj
 test("public professional profiles record a view without exposing viewer data", () => {
   const route = readProjectFile("app/api/professional-profile-view/route.ts");
   const tracker = readProjectFile("components/marketplace/ProfessionalProfileViewTracker.tsx");
-  const profile = readProjectFile("app/professionals/[slug]/page.tsx");
+  const profile = readProjectFile("components/marketplace/ProfessionalRouteContent.tsx");
 
   assert.match(profile, /ProfessionalProfileViewTracker professionalId=\{professional\.id\}/);
   assert.match(tracker, /readProfileViewChoice\(\)/);
