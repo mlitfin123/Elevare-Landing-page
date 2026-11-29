@@ -38,3 +38,37 @@ test('professional routes resolve current database categories at request time', 
     assert.ok(!params.some(row => row.locale === locale && row.slug[0] === 'professionals' && row.slug.length > 1));
   }
 });
+
+for (const segment of ['es', 'pt-br']) {
+  test(`${segment} profiles bypass catalog static fallback and preserve the join route`, async () => {
+    const locale = segment === 'es' ? 'es-419' : 'pt-BR';
+    const Profile = () => null, Marketing = () => null;
+    const route = await loadRoute('../app/[locale]/professionals/[slug]/page.tsx', {
+      '@/lib/i18n/config': { localeFromSegment: () => locale, areLocalizedRoutesEnabled: () => true },
+      '@/lib/marketplace-seo': { hasMarketplaceFilterSearchParams: query => Boolean(query.specialty) },
+      '@/lib/professional-route-metadata': { buildProfessionalRouteMetadata: async (slug, language, filtered) => ({ slug, language, filtered }) },
+      '@/components/marketplace/ProfessionalRouteContent': { LocalizedProfessionalRoutePage: Profile },
+      '@/app/[locale]/[[...slug]]/page': {
+        __esModule: true,
+        default: Marketing,
+        generateMetadata: async ({ params }) => (await params).slug.join('/'),
+      },
+      'react/jsx-runtime': { jsx: (type, props) => ({ type, props }) },
+    });
+    // No generateStaticParams means these request-backed records cannot enter
+    // the catalog catch-all's blocking static fallback. No force-dynamic flag.
+    assert.equal(route.generateStaticParams, undefined);
+    assert.equal(route.dynamic, undefined);
+    const params = Promise.resolve({ locale: segment, slug: 'alex-morgan' });
+    const metadata = await route.generateMetadata({ params, searchParams: Promise.resolve({ specialty: 'Strength' }) });
+    assert.equal(metadata.slug, 'alex-morgan'); assert.equal(metadata.language, locale); assert.equal(metadata.filtered, true);
+    const page = await route.default({ params });
+    assert.equal(page.type, Profile); assert.equal(page.props.slug, 'alex-morgan'); assert.equal(page.props.locale, locale);
+    const joinParams = Promise.resolve({ locale: segment, slug: 'join' });
+    assert.equal(await route.generateMetadata({ params: joinParams, searchParams: Promise.resolve({}) }), 'professionals/join');
+    const join = await route.default({ params: joinParams });
+    assert.equal(join.type, Marketing);
+    assert.equal((await join.props.params).locale, segment);
+    assert.equal((await join.props.params).slug.join('/'), 'professionals/join');
+  });
+}
