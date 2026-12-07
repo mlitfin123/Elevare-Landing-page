@@ -1,5 +1,6 @@
 import { StageAnalysisProducts } from "@/components/stage-analysis/StageAnalysisProducts";
 import Image from "next/image";
+import { connection } from "next/server";
 import { ShopCheckout } from "@/components/shop/ShopCheckout";
 import { getShopInventorySnapshot } from "@/lib/shop-inventory";
 import {
@@ -7,8 +8,6 @@ import {
   resolveShopPublicAvailability,
 } from "@/lib/shop-products";
 import { buildMetadata } from "@/lib/site";
-
-export const dynamic = "force-dynamic";
 
 export const metadata = buildMetadata({
   title: "Shop",
@@ -18,6 +17,12 @@ export const metadata = buildMetadata({
 
 export default async function ShopPage() {
   const products = getPublicShopProducts();
+
+  // Only active products need current inventory. Otherwise the shop can be prerendered.
+  if (products.some((product) => product.status === "active")) {
+    await connection();
+  }
+
   const productCards = await Promise.all(products.map(async (product) => {
     if (product.status !== "active") {
       return { product, availability: resolveShopPublicAvailability(product, false) };

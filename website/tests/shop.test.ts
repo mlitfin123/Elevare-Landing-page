@@ -75,7 +75,7 @@ test("public availability follows product status and shared inventory without ex
   assert.match(page, /Restocking Soon/);
   assert.match(page, /availableToSell > 0/);
   assert.doesNotMatch(page, /onHand|safetyBuffer|\.reserved/);
-  assert.match(page, /dynamic = "force-dynamic"/);
+  assert.match(page, /if \(products\.some\(\(product\) => product\.status === "active"\)\) \{\s*await connection\(\);\s*\}/);
 });
 
 test("Supabase derives one shared pool from movements, reservations, and the safety buffer", () => {
