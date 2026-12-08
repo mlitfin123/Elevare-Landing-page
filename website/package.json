@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Next.js content hub for ElevareFit tools, apps, workouts, exercises, and nutrition resources.",
   "scripts": {
-    "prebuild": "npm run routes:verify && npm run legal:verify && npm run legal:translations && npm run legal:routes && node ./scripts/generate-nutrition-data.mjs && node ./scripts/generate-training-data.mjs && node --experimental-strip-types ./scripts/canonicalize-training-data.ts && node --experimental-strip-types ./scripts/generate-sitemaps.ts",
+    "prebuild": "npm run routes:verify && npm run legal:verify && npm run legal:translations && npm run legal:routes && npm run catalog:generate && node --experimental-strip-types ./scripts/generate-sitemaps.ts",
+    "catalog:generate": "node ./scripts/generate-nutrition-data.mjs && node ./scripts/generate-training-data.mjs && node --experimental-strip-types ./scripts/canonicalize-training-data.ts && node ./scripts/catalog-fingerprint.mjs",
     "postbuild": "npm run localization:html && npm run legal:routes -- --output && npm run legal:translations -- --output && npm run content:audit && npm run seo:artifact",
     "dev": "next dev",
     "build": "next build",

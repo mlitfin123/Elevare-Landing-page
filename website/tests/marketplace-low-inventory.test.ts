@@ -273,8 +273,7 @@ test("low-inventory directory UI is initial, progressive, deterministic, accessi
 test("new low-inventory copy has Spanish and Brazilian Portuguese parity", () => {
   for (const message of [
     "Find Trainers, Coaches & Wellness Experts | Elevare",
-    "Explore personal trainers, nutrition coaches, bodybuilding coaches, wellness specialists, and other fitness and health-focused services on Elevare.",
-    "Discover trainers, coaches, nutrition professionals, and wellness specialists based on your goals, location, and preferences.",
+    "Discover independent fitness and wellness professionals based on your goals, location, and preferences.",
     "Professionals accepting clients",
     "More types of support",
     "Want help finding the right professional?",

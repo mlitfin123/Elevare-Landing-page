@@ -81,7 +81,7 @@ test("recruitment copy is complete for every public locale and distinguishes cur
 
 test("the landing route, localized route, navigation, and sitemap preserve the marketplace directory", () => {
   const landingPage = readProjectFile("app/professionals/join/page.tsx");
-  const localizedRoute = readProjectFile("app/[locale]/[[...slug]]/page.tsx");
+  const localizedRoute = readProjectFile("app/[locale]/professionals/join/page.tsx");
   const header = readProjectFile("components/Header.tsx");
   const sitemap = readProjectFile("scripts/generate-sitemaps.ts");
   const directory = readProjectFile("app/professionals/page.tsx");
@@ -89,9 +89,8 @@ test("the landing route, localized route, navigation, and sitemap preserve the m
   const marketplaceHelpers = readProjectFile("lib/marketplace-helpers.ts");
 
   assert.match(landingPage, /<ProfessionalRecruitmentLanding locale="en"/);
-  assert.match(localizedRoute, /slug\[0\] === "professionals" && slug\[1\] === "join"/);
-  assert.match(localizedRoute, /page: "professionals-join"/);
-  assert.match(localizedRoute, /<ProfessionalRecruitmentLanding locale=\{resolved\.locale\}/);
+  assert.match(localizedRoute, /generateStaticParams/);
+  assert.match(localizedRoute, /<ProfessionalRecruitmentLanding locale=\{locale\}/);
   assert.match(header, /href\("\/professionals\/join\/"\)/);
   assert.match(sitemap, /"\/professionals\/join\/"/);
   assert.match(directory, /MarketplaceDirectory/);

@@ -1,19 +1,53 @@
-name: Refresh Vercel website data
+name: Refresh changed website catalogs
 
 on:
   schedule:
     - cron: "23 8 * * *"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: vercel-catalog-refresh
+  cancel-in-progress: false
+
 jobs:
   refresh:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Generate catalog data
+        working-directory: website
+        env:
+          SUPABASE_URL: ${{ vars.LOGBOOK_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          : "${SUPABASE_URL:?Missing catalog Supabase URL}"
+          : "${SUPABASE_SERVICE_ROLE_KEY:?Missing catalog Supabase key}"
+          npm run catalog:generate
+
+      - name: Compare with production
+        id: catalog
+        working-directory: website
+        run: node ./scripts/catalog-fingerprint.mjs --check
+
       - name: Trigger Vercel production build
+        if: steps.catalog.outputs.changed == 'true'
         env:
           VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
         run: |
           curl --fail --silent --show-error \
+            --max-time 30 \
             --request POST \
             "$VERCEL_DEPLOY_HOOK_URL"

@@ -656,7 +656,7 @@ async function fetchAllPages(table, select, extraParams = {}, order = "name.asc"
   while (true) {
     const params = new URLSearchParams({
       select,
-      order,
+      order: `${order},id.asc`,
       limit: String(pageSize),
       offset: String(offset),
       ...extraParams,
@@ -675,8 +675,8 @@ async function fetchAllPages(table, select, extraParams = {}, order = "name.asc"
     }
 
     const batch = await response.json();
-    if (!Array.isArray(batch) || batch.length === 0) {
-      break;
+    if (!Array.isArray(batch)) {
+      throw new Error(`${table} returned an invalid catalog page.`);
     }
 
     rows.push(...batch);

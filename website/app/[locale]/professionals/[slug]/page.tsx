@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import LocalizedMarketingRoute, { generateMetadata as generateMarketingMetadata } from "@/app/[locale]/[[...slug]]/page";
 import { LocalizedProfessionalRoutePage } from "@/components/marketplace/ProfessionalRouteContent";
 import { areLocalizedRoutesEnabled, localeFromSegment } from "@/lib/i18n/config";
 import { hasMarketplaceFilterSearchParams } from "@/lib/marketplace-seo";
@@ -16,9 +15,6 @@ export async function generateMetadata({ params, searchParams }: ProfileRoutePro
   const { locale: segment, slug } = await params;
   const locale = localeFromSegment(segment);
   if (!locale || locale === "en" || !areLocalizedRoutesEnabled()) return {};
-  if (slug === "join") {
-    return generateMarketingMetadata({ params: Promise.resolve({ locale: segment, slug: ["professionals", "join"] }), searchParams });
-  }
   return buildProfessionalRouteMetadata(slug, locale, hasMarketplaceFilterSearchParams(await searchParams));
 }
 
@@ -26,8 +22,5 @@ export default async function LocalizedProfileRoute({ params }: ProfileRouteProp
   const { locale: segment, slug } = await params;
   const locale = localeFromSegment(segment);
   if (!locale || locale === "en" || !areLocalizedRoutesEnabled()) notFound();
-  if (slug === "join") {
-    return <LocalizedMarketingRoute params={Promise.resolve({ locale: segment, slug: ["professionals", "join"] })} />;
-  }
   return <LocalizedProfessionalRoutePage slug={slug} locale={locale} />;
 }

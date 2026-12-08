@@ -45,7 +45,7 @@ async function fetchProductsPage(offset) {
     ].join(","),
     visibility_status: "eq.public",
     is_verified: "eq.true",
-    order: "restaurant_name.asc,product_name.asc",
+    order: "restaurant_name.asc,product_name.asc,id.asc",
     limit: String(pageSize),
     offset: String(offset),
   });
@@ -148,8 +148,8 @@ async function main() {
     while (true) {
       const batch = await fetchProductsPage(offset);
 
-      if (!Array.isArray(batch) || batch.length === 0) {
-        break;
+      if (!Array.isArray(batch)) {
+        throw new Error("Nutrition catalog returned an invalid page.");
       }
 
       for (const product of batch) {
@@ -174,6 +174,10 @@ async function main() {
 
     console.log(`Generated nutrition data for ${products.length} restaurant items.`);
   } catch (error) {
+    if (process.env.VERCEL === "1" || process.env.CI === "true") {
+      throw new Error("Nutrition data refresh failed in a production/CI build.", { cause: error });
+    }
+
     await fs.mkdir(generatedDir, { recursive: true });
     await fs.mkdir(publicDir, { recursive: true });
     await fs.writeFile(generatedDataPath, JSON.stringify(fallbackProducts, null, 2));

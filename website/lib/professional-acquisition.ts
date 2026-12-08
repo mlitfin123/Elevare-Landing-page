@@ -117,7 +117,7 @@ export const professionalAcquisitionMessages = {
         { title: "Get discovered", body: "Approved profiles can appear to potential clients searching Elevare." },
       ],
     },
-    categories: { eyebrow: "WHO CAN JOIN?", title: "Built for fitness and wellness professionals.", body: "Choose the category that accurately describes your work.", allLabel: "View all supported categories" },
+    categories: { eyebrow: "WHO CAN JOIN?", title: "Built for fitness and wellness professionals.", body: "Choose the category that accurately describes your work.", allLabel: "Explore more categories" },
     transparency: { eyebrow: "TRUST STARTS WITH CLEAR SIGNALS", title: "Professional profiles are reviewed before they go live.", body: "Profiles are reviewed before marketplace publication. Credentials, availability, and other trust information are displayed as specific signals and should not be interpreted as universal verification." },
     faq: {
       eyebrow: "FAQ", title: "Questions before you join?",
@@ -152,7 +152,7 @@ export const professionalAcquisitionMessages = {
       { title: "Envía para revisión", body: "Elevare revisa perfiles profesionales para ayudar a mantener la calidad del marketplace." },
       { title: "Hazte visible", body: "Los perfiles aprobados pueden aparecer para clientes potenciales que buscan en Elevare." },
     ] },
-    categories: { eyebrow: "¿QUIÉN PUEDE UNIRSE?", title: "Creado para profesionales de fitness y bienestar.", body: "Elige la categoría que describe con precisión tu trabajo.", allLabel: "Ver todas las categorías admitidas" },
+    categories: { eyebrow: "¿QUIÉN PUEDE UNIRSE?", title: "Creado para profesionales de fitness y bienestar.", body: "Elige la categoría que describe con precisión tu trabajo.", allLabel: "Explora más categorías" },
     transparency: { eyebrow: "LA CONFIANZA COMIENZA CON SEÑALES CLARAS", title: "Los perfiles profesionales se revisan antes de publicarse.", body: "Los perfiles se revisan antes de publicarse en el marketplace. Las credenciales, la disponibilidad y otra información de confianza se muestran como señales específicas y no deben interpretarse como verificación universal." },
     faq: { eyebrow: "PREGUNTAS FRECUENTES", title: "¿Preguntas antes de unirte?", items: [
       { question: "¿Es gratis unirse a Elevare?", answer: "Sí. Crear y mantener un perfil profesional es gratis actualmente y no requiere suscripción." },
@@ -184,7 +184,7 @@ export const professionalAcquisitionMessages = {
       { title: "Envie para análise", body: "A Elevare analisa perfis profissionais para ajudar a manter a qualidade do marketplace." },
       { title: "Seja encontrado", body: "Perfis aprovados podem aparecer para possíveis clientes que pesquisam na Elevare." },
     ] },
-    categories: { eyebrow: "QUEM PODE ENTRAR?", title: "Feito para profissionais de fitness e bem-estar.", body: "Escolha a categoria que descreve seu trabalho com precisão.", allLabel: "Ver todas as categorias oferecidas" },
+    categories: { eyebrow: "QUEM PODE ENTRAR?", title: "Feito para profissionais de fitness e bem-estar.", body: "Escolha a categoria que descreve seu trabalho com precisão.", allLabel: "Explore mais categorias" },
     transparency: { eyebrow: "A CONFIANÇA COMEÇA COM SINAIS CLAROS", title: "Perfis profissionais são analisados antes de serem publicados.", body: "Os perfis são analisados antes da publicação no marketplace. Credenciais, disponibilidade e outras informações de confiança são exibidas como sinais específicos e não devem ser interpretadas como verificação universal." },
     faq: { eyebrow: "PERGUNTAS FREQUENTES", title: "Perguntas antes de entrar?", items: [
       { question: "É grátis entrar na Elevare?", answer: "Sim. Criar e manter um perfil profissional é grátis hoje e não exige assinatura." },

@@ -4,6 +4,7 @@ out
 .vercel
 .generated
 public/nutrition-search-index.json
+public/catalog-fingerprint.json
 coverage
 npm-debug.log*
 yarn-debug.log*

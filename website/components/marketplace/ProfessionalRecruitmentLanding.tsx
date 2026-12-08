@@ -7,7 +7,7 @@ import {
 } from "@/components/marketplace/ProfessionalRecruitmentActions";
 import { getMarketplaceCategoryCopy } from "@/lib/i18n/marketplace-content";
 import type { Locale } from "@/lib/i18n/config";
-import { getMarketplaceCategories } from "@/lib/marketplace";
+import { MARKETPLACE_CATEGORY_SEEDS } from "@/lib/marketplace-categories";
 import { getProfessionalAcquisitionCopy, getProfessionalSignupHref } from "@/lib/professional-acquisition";
 
 const FEATURED_CATEGORY_IDS = new Set([
@@ -21,11 +21,10 @@ const FEATURED_CATEGORY_IDS = new Set([
   "pilates",
 ]);
 
-export async function ProfessionalRecruitmentLanding({ locale }: { locale: Locale }) {
+export function ProfessionalRecruitmentLanding({ locale }: { locale: Locale }) {
   const copy = getProfessionalAcquisitionCopy(locale);
-  const categories = await getMarketplaceCategories();
-  const featuredCategories = categories.filter((category) => FEATURED_CATEGORY_IDS.has(category.stableId));
-  const additionalCategories = categories.filter((category) => !FEATURED_CATEGORY_IDS.has(category.stableId));
+  const featuredCategories = MARKETPLACE_CATEGORY_SEEDS.filter((category) => FEATURED_CATEGORY_IDS.has(category.stableId));
+  const additionalCategories = MARKETPLACE_CATEGORY_SEEDS.filter((category) => !FEATURED_CATEGORY_IDS.has(category.stableId));
 
   return (
     <div className="container professional-acquisition-page">

@@ -24,7 +24,6 @@ import { ProfessionalInquiriesPanel } from "@/components/marketplace/Professiona
 import { ConciergeCasesPanel } from "@/components/marketplace/ConciergeCasesPanel";
 import { ProfessionalOpportunitiesPanel } from "@/components/marketplace/ProfessionalOpportunitiesPanel";
 import { TrustSafetyPageContent } from "@/components/marketplace/TrustSafetyPageContent";
-import { ProfessionalRecruitmentLanding } from "@/components/marketplace/ProfessionalRecruitmentLanding";
 import { StructuredData } from "@/components/StructuredData";
 import { LocalizedProfessionalRoutePage } from "@/components/marketplace/ProfessionalRouteContent";
 import {
@@ -56,7 +55,6 @@ import { hasMarketplaceFilterSearchParams } from "@/lib/marketplace-seo";
 import { localizeMarketplaceCategory, marketplaceText } from "@/lib/i18n/marketplace-content";
 import { stageLabStartMessages } from "@/lib/stagelab-start";
 import { stageLabCoachStartMessages } from "@/lib/stagelab-coach-start";
-import { getProfessionalAcquisitionCopy } from "@/lib/professional-acquisition";
 
 type LocalizedPageParams = {
   locale: string;
@@ -66,7 +64,7 @@ type LocalizedPageParams = {
 export const dynamicParams = true;
 
 export async function generateStaticParams() {
-  const baseParams = getLocalizedRouteParams();
+  const baseParams = getLocalizedRouteParams().filter(({ slug }) => slug.join("/") !== "professionals/join");
   if (!baseParams.length) return [];
 
   const [exercises, workoutTemplates, restaurants] = await Promise.all([getAllExercises(), getAllWorkoutTemplates(), getNutritionRestaurants()]);
@@ -144,9 +142,6 @@ function resolvePage(params: LocalizedPageParams) {
   if (slug.length === 1 && slug[0] === "trust-safety") {
     return { locale, page: "trust-safety" as const, pathname: "/trust-safety/" };
   }
-  if (slug.length === 2 && slug[0] === "professionals" && slug[1] === "join") {
-    return { locale, page: "professionals-join" as const, pathname: "/professionals/join/" };
-  }
   if (slug[0] === "nutrition" && slug.length <= 3) {
     return { locale, page: "nutrition" as const, pathname: `/${slug.join("/")}/`, catalogSegments: slug.slice(1) };
   }
@@ -207,17 +202,6 @@ export async function generateMetadata({
       locale: resolved.locale,
       localizedAlternates: true,
       robots: { index: true, follow: true },
-    });
-  }
-  if (resolved.page === "professionals-join") {
-    const copy = getProfessionalAcquisitionCopy(resolved.locale);
-    return buildMetadata({
-      title: copy.seo.title,
-      description: copy.seo.description,
-      pathname: localizePathname(resolved.pathname, resolved.locale),
-      locale: resolved.locale,
-      localizedAlternates: true,
-      robots: indexingEnabled ? { index: true, follow: true } : { index: false, follow: true },
     });
   }
   if (resolved.page === "professionals") {
@@ -451,9 +435,6 @@ export default async function LocalizedMarketingRoute({ params }: {
     return <StageLabCoachStartPage locale={resolved.locale} />;
   }
 
-  if (resolved.page === "professionals-join") {
-    return <ProfessionalRecruitmentLanding locale={resolved.locale} />;
-  }
 
   if (resolved.page === "exercises") {
     return <LocalizedExercisesPage locale={resolved.locale} slug={resolved.catalogSlug} />;
