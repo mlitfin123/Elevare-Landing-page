@@ -8,7 +8,7 @@ import { professionalCache, professionalIdPattern, publicSlugPattern } from "./p
 import { mapPublicMarketplaceRows, type MarketplacePublicTrainerRow, type MarketplaceInternationalTrainerRow, type MarketplacePublicTrustRow } from "./marketplace-public-mapper.ts";
 import type { ProfessionalCategoryRecord, ProfessionalProfileRecord } from "./marketplace-types.ts";
 
-type PublicRow = { professional_id: string; slug: string; profile: MarketplacePublicTrainerRow; international: MarketplaceInternationalTrainerRow; trust: MarketplacePublicTrustRow };
+type PublicRow = { professional_id: string; slug: string; profile: MarketplacePublicTrainerRow; international: MarketplaceInternationalTrainerRow; trust: MarketplacePublicTrustRow; consultation_scope_ready: boolean };
 
 export const getMarketplaceCategories = cache(async (): Promise<ProfessionalCategoryRecord[]> => {
   await connection();
@@ -21,8 +21,8 @@ async function readProfessionals(slug?: string): Promise<ProfessionalProfileReco
   const client = getMarketplaceServerClient();
   const rows: PublicRow[] = [];
   for (let offset = 0; ; offset += 500) {
-    let query = client.from("marketplace_public_professionals_v3")
-      .select("professional_id,slug,profile,international,trust")
+    let query = client.from("marketplace_website_professionals_v1")
+      .select("professional_id,slug,profile,international,trust,consultation_scope_ready")
       .order("professional_id").range(offset, offset + 499);
     if (slug) query = query.eq("slug", slug);
     const { data, error } = await query;
@@ -31,7 +31,9 @@ async function readProfessionals(slug?: string): Promise<ProfessionalProfileReco
     if (data.length < 500 || slug) break;
   }
   // Mandatory restricted projection: no static or legacy trust fallback.
-  return mapPublicMarketplaceRows([], rows.map((row) => row.profile), rows.map((row) => row.international), rows.map((row) => row.trust)).professionals;
+  const consultationScope = new Map(rows.map((row) => [row.professional_id, row.consultation_scope_ready]));
+  return mapPublicMarketplaceRows([], rows.map((row) => row.profile), rows.map((row) => row.international), rows.map((row) => row.trust))
+    .professionals.map((professional) => ({ ...professional, consultationsHeld: consultationScope.get(professional.id) !== true }));
 }
 
 const getPublicVersion = cache(async (slug: string | null) => {
@@ -45,7 +47,7 @@ const getPublicVersion = cache(async (slug: string | null) => {
 
 export const getMarketplaceProfessionals = cache(async () => {
   const version = await getPublicVersion(null);
-  return unstable_cache(() => readProfessionals(), ["public-professionals-v3", version],
+  return unstable_cache(() => readProfessionals(), ["website-professionals-v1", version],
     { tags: [professionalCache.collection, professionalCache.homepage, professionalCache.sitemap], revalidate: 3600 })();
 });
 
@@ -54,7 +56,7 @@ export const getMarketplaceProfessionalBySlug = cache(async (slug: string) => {
   const version = await getPublicVersion(slug);
   const stableId = version.split(":")[0];
   return unstable_cache(async () => (await readProfessionals(slug))[0] ?? null,
-    ["public-professional-v3", slug, version], {
+    ["website-professional-v1", slug, version], {
       tags: [professionalCache.slug(slug), ...(professionalIdPattern.test(stableId) ? [professionalCache.id(stableId)] : [])], revalidate: 3600,
     })();
 });
@@ -69,7 +71,7 @@ export async function getMarketplaceCategoryBySlug(slug: string) {
 
 export const getMarketplaceCanonicalSlug = cache(async (slug: string): Promise<string | null> => {
   if (slug.length > 160 || !publicSlugPattern.test(slug)) return null;
-  const { data, error } = await getMarketplaceServerClient().rpc("marketplace_resolve_public_slug", { p_slug: slug });
+  const { data, error } = await getMarketplaceServerClient().rpc("marketplace_website_resolve_public_slug", { p_slug: slug });
   if (error) throw new Error("MARKETPLACE_SLUG_LOOKUP_FAILED");
   return typeof data === "string" && publicSlugPattern.test(data) && data !== slug ? data : null;
 });

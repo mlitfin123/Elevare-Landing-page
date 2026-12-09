@@ -16,4 +16,9 @@ insert into public.trainer_service_offerings(id,trainer_profile_id,name,descript
 values ('55555555-5555-4555-8555-555555555555','11111111-1111-4111-8111-111111111111','Strength consultation','Build a sustainable training plan','online',7500,'session',true,'USD');
 insert into public.certifications(id,trainer_profile_id,cert_name,cert_org,issuing_body,credential_type,verification_status,verified_at,public_display)
 values ('66666666-6666-4666-8666-666666666666','11111111-1111-4111-8111-111111111111','Fitness Certification','Test Institute','Test Institute','fitness','verified',now(),true);
+insert into public.launch_categories values ('personal_training', true, 'Local fixture'), ('strength_conditioning', true, 'Local fixture');
+insert into public.professional_scope_reviews(trainer_profile_id,status,checks)
+values ('11111111-1111-4111-8111-111111111111','approved','{"identity":"test","certifications":"test","offerings":"test"}');
+insert into public.professional_category_publications(trainer_profile_id,service_category_id,is_featured,status)
+values ('11111111-1111-4111-8111-111111111111','44444444-4444-4444-8444-444444444444',true,'active');
 commit;

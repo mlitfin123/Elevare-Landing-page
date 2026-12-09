@@ -50,7 +50,9 @@ test("new save states have exact English, Spanish and Portuguese key parity", ()
 });
 test("mutable public records no longer come from a build snapshot", () => {
   const source = readFileSync(new URL("../lib/marketplace.ts", import.meta.url), "utf8");
-  assert.match(source, /marketplace_public_professionals_v3/);
+  assert.match(source, /from\("marketplace_website_professionals_v1"\)/);
+  assert.match(source, /marketplace_website_resolve_public_slug/);
+  assert.match(source, /consultationsHeld: consultationScope\.get\(professional\.id\) !== true/);
   assert.match(source, /unstable_cache/);
   assert.doesNotMatch(source, /readFile|\.generated|marketplace-data\.json/);
   const scripts = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).scripts;

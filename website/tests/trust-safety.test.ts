@@ -129,7 +129,7 @@ test("public trust projection is fail-closed and excludes private review evidenc
   assert.match(publicView, /credential\.revoked_at is null/);
   assert.match(publicView, /grant select on public\.marketplace_public_professional_trust_v1 to service_role/);
   assert.doesNotMatch(publicView, /evidence_storage_path|credential_number|provider_report_reference|review_feedback_public/);
-  assert.match(readProjectFile("lib/marketplace.ts"), /marketplace_public_professionals_v3/);
+  assert.match(readProjectFile("lib/marketplace.ts"), /from\("marketplace_website_professionals_v1"\)/);
   assert.match(generator, /identityVerified: trust\?\.identity_verified \?\? false/);
   assert.doesNotMatch(generator, /identityVerificationStatus:/);
   assert.doesNotMatch(generator, /identityVerificationStatus:\s*"verified"/);

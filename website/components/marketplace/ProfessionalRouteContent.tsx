@@ -496,12 +496,14 @@ async function ProfessionalProfilePage({ slug, locale = "en" }: { slug: string; 
           </article>
 
           <article className="panel">
-            <span className="stat-label">{t("Request consultation")}</span>
-            <h2 className="panel-title">{t("Start the conversation with context.")}</h2>
-            <p>
-              {t("Send a short request with your goal, preferred service mode, and any helpful background. The professional can review it inside their Elevare account.")}
-            </p>
-            <InquiryForm professional={professional} />
+            {professional.consultationsHeld ? <h2 className="panel-title">{t("Consultations unavailable")}</h2> : <>
+              <span className="stat-label">{t("Request consultation")}</span>
+              <h2 className="panel-title">{t("Start the conversation with context.")}</h2>
+              <p>
+                {t("Send a short request with your goal, preferred service mode, and any helpful background. The professional can review it inside their Elevare account.")}
+              </p>
+              <InquiryForm professional={professional} />
+            </>}
             <ReportProfileForm professional={professional} />
             <div className="form-note">
               {t("Professionals are independent service providers and are not employees or agents of Elevare Fit LLC. Profile approval does not constitute an endorsement or guarantee of services. Confirm current credentials, licensing, insurance, and suitability before engaging a Professional.")}

@@ -104,6 +104,7 @@ export type ProfessionalProfileRecord = {
   availabilityDetails: string | null;
   availabilityConfirmedAt: string | null;
   clientAcceptanceStatus: string;
+  consultationsHeld?: boolean;
   websiteUrl: string | null;
   socialLinks: Record<string, string>;
   approvalStatus: string;

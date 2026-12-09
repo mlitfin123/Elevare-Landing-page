@@ -189,7 +189,7 @@ test("public marketplace output excludes auth identifiers and reporting resolves
   assert.doesNotMatch(publicProfileType, /userId/);
   assert.doesNotMatch(publicView, /auth_id|user_id,/);
   assert.doesNotMatch(publicView, /split_part\s*\(.*email/i);
-  assert.match(generator, /marketplace_public_professionals_v3/);
+  assert.match(generator, /from\("marketplace_website_professionals_v1"\)/);
   assert.match(reportForm, /target_profile_id: professional\.id/);
   assert.match(migration, /submit_professional_profile_report/);
 });

@@ -15,6 +15,7 @@ const statement=(source,start)=>{const at=source.indexOf(start);if(at<0)throw Er
 let sql=`-- Local test only. Never apply this fixture to an existing project.\ncreate type public.verification_status as enum ('pending','verified','rejected','suspended');\ncreate type public.modality as enum ('online','in_person','hybrid');\ncreate type public.fitness_level as enum ('beginner','intermediate','advanced');\n`;
 function table(name,columns){sql+=`create table public.${name} (\n${columns.join(',\n')}\n);\n`;}
 table('users',['id uuid primary key','auth_id uuid unique not null','first_name text','last_name text','email text','role text default \'professional\'','is_active boolean default true','profile_photo_url text','profile_photo_storage_path text','deleted_at timestamptz','created_at timestamptz default now()','updated_at timestamptz default now()']);
+table('reports',['id uuid primary key default gen_random_uuid()','reporter_id uuid','reporter_user_id uuid','reported_id uuid','reported_user_id uuid','reason text','details text','report_type text','subject text','description text','reported_user_name text','complaint_category text','context jsonb','created_at timestamptz default now()']);
 sql+="alter table auth.users add column if not exists email_confirmed_at timestamptz;\n";
 sql+="alter table public.users add column preferred_locale text default 'en';\n";
 table('trainer_verification_requests',['id uuid primary key default gen_random_uuid()','trainer_profile_id uuid','request_status text','requested_at timestamptz','updated_at timestamptz','created_at timestamptz']);
@@ -47,6 +48,8 @@ sql+=statement(privacy,'create or replace view public.marketplace_public_trainer
 sql+=statement(decision,'create or replace view public.marketplace_public_trainer_profiles_v2 as');
 sql+=statement(international,'create or replace view public.marketplace_public_trainer_international_v1 as');
 sql+=statement(trust,'create or replace view public.marketplace_public_professional_trust_v1');
+sql+=statement(trust,'create or replace function public.submit_professional_profile_report');
+sql+="revoke all on function public.submit_professional_profile_report(uuid,text,text,text) from public,anon; grant execute on function public.submit_professional_profile_report(uuid,text,text,text) to authenticated,service_role;\n";
 sql+="alter table public.trainer_profiles add column inactivity_state text, add column inactivity_marked_at timestamptz;\n";
 sql+=statement(first,'create or replace view public.marketplace_trainer_profile_status_v1 as');
 // The attested submission implementation is tested by the established legal
