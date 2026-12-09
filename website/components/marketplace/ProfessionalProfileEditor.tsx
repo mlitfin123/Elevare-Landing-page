@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import CategorySpecialties from "./CategorySpecialties";
-import { CategoryCatalog, CategoryMembership, categoryCopy, categorySelectionValid } from "@/lib/category-specialties";
+import { CategoryCatalog, CategoryMembership, CategorySnapshot, categoryCopy, categorySelectionValid } from "@/lib/category-specialties";
 import { categoryAvailable, scopeCopy } from '@/lib/launch-scope';
 import { saveProfessionalSection } from "@/lib/professional-publication-client";
 import { getProfessionalPublicationMessages } from "@/lib/i18n/professional-publication-messages";
 import { focusProfileField, profileFieldTarget } from "@/lib/profile-field-navigation";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useSupabaseSession } from "@/hooks/useSupabaseSession";
 import { trackEvent } from "@/lib/analytics";
 import { localeFromPathname, localizePathname } from "@/lib/i18n/config";
@@ -41,8 +41,6 @@ import {
 import {
   getMarketplaceLegacyCategoryMapping,
   getMarketplaceTaxonomySelections,
-  MARKETPLACE_TAXONOMY_CATEGORIES,
-  resolveMarketplaceCategoryTaxonomy,
 } from "@/lib/marketplace-taxonomy";
 import {
   ACCEPTANCE_OPTIONS,
@@ -58,7 +56,6 @@ import {
   PROFESSIONAL_LANGUAGE_SUGGESTIONS,
   CONSULTATION_TYPE_OPTIONS,
   type ProfessionalSectionId,
-  retainAvailableSpecialties,
   SERVICE_MODE_OPTIONS,
   validatePublicProfessionalContent,
 } from "@/lib/professional-profile";
@@ -217,13 +214,6 @@ type MatchingProfileRow = {
   currency_code: string | null;
 };
 
-type TrainerServiceLinkRow = {
-  service_category_id: string;
-  is_primary: boolean | null;
-  service_categories: { public_slug: string | null; slug: string } | Array<{ public_slug: string | null; slug: string }> | null;
-};
-
-type ServiceCategoryLookupRow = { id: string; slug: string; public_slug: string | null };
 type TrainerLocationRow = {
   id: string;
   location_name: string | null;
@@ -371,19 +361,6 @@ function parseStringArray(value: unknown) {
   return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string" && Boolean(entry.trim())) : [];
 }
 
-function mapLinkedCategorySlug(linkedCategory: TrainerServiceLinkRow["service_categories"]) {
-  if (Array.isArray(linkedCategory)) return linkedCategory[0]?.slug ?? linkedCategory[0]?.public_slug ?? null;
-  return linkedCategory?.slug ?? linkedCategory?.public_slug ?? null;
-}
-
-function normalizeLoadedCategorySelections(categoryIdentifiers: string[]) {
-  return buildDistinctValues(categoryIdentifiers.map((identifier) => {
-    const taxonomyCategory = resolveMarketplaceCategoryTaxonomy(identifier, identifier);
-    const legacyMapping = getMarketplaceLegacyCategoryMapping(identifier);
-    return taxonomyCategory?.stableId ?? legacyMapping?.nextStableId ?? null;
-  }));
-}
-
 function getJsonString(record: Record<string, unknown> | null, key: string) {
   const value = record?.[key];
   return typeof value === "string" ? value : "";
@@ -470,6 +447,9 @@ export function ProfessionalProfileEditor() {
   const [propagationDelayed, setPropagationDelayed] = useState(false);
   const [saveConflict, setSaveConflict] = useState(false);
   const [reloadVersion, setReloadVersion] = useState(0);
+  const profileLoadKey = `${user?.id ?? ""}:${reloadVersion}`;
+  const userId = user?.id;
+  const [profileLoad, setProfileLoad] = useState<{ key: string; failed: boolean } | null>(null);
   const [isDirty, setIsDirty] = useState(false);
   const [form, setForm] = useState<ProfessionalFormState>(initialFormState);
   const [credentials, setCredentials] = useState<CredentialDraft[]>([createEmptyCredentialDraft()]);
@@ -515,6 +495,14 @@ export function ProfessionalProfileEditor() {
       Object.keys(queryAttribution).length > 0 ? queryAttribution : metadataAttribution,
     );
   }, [searchParams, user?.user_metadata?.professional_acquisition]);
+  const trackProfileStart = useEffectEvent(() => {
+    if (onboardingTracked.current) return;
+    onboardingTracked.current = true;
+    trackEvent("professional_onboarding_started", {
+      ...professionalAnalytics,
+      source_page: "professional_profile_editor",
+    });
+  });
 
   useEffect(() => {
     const snapshot = JSON.stringify({ form, credentials, services, removeCurrentPhoto,
@@ -572,15 +560,16 @@ export function ProfessionalProfileEditor() {
 
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
-    if (!supabase || !user) return;
+    if (!supabase || !userId) return;
     const marketplaceClient = supabase;
-    const currentUser = user;
+    const currentUserId = userId;
     let isMounted = true;
 
     async function loadProfile() {
       resetSavedFormSnapshot.current = true;
-      const appUser = await getMarketplaceAppUserByAuthId(marketplaceClient, currentUser.id);
-      if (!appUser || !isMounted) return;
+      const appUser = await getMarketplaceAppUserByAuthId(marketplaceClient, currentUserId);
+      if (!isMounted) return;
+      if (!appUser) throw new Error("Marketplace account not found.");
 
       const [statusResult, profileResult] = await Promise.all([
         marketplaceClient.from("marketplace_trainer_profile_status_v1")
@@ -590,6 +579,7 @@ export function ProfessionalProfileEditor() {
           .select("id,updated_at,bio,years_experience,location_city,location_state,country_code,postal_code,primary_specialty,secondary_specialties,marketplace_specialties,marketplace_goal_tags,experience_levels_served,public_headline,best_fit_summary,coaching_style,coaching_approach,service_boundaries,consultation_expectations,modality,verification_status,profile_live,accepting_clients,client_acceptance_status,typical_availability,availability_details,marketplace_price_min_cents,marketplace_price_max_cents,marketplace_pricing_basis,marketplace_currency_code,contact_for_pricing,website_url,social_links,public_slug,public_display_name,professional_title,review_feedback_public,languages")
           .eq("user_id", appUser.id).maybeSingle(),
       ]);
+      if (!isMounted) return;
       if (statusResult.error) throw statusResult.error;
       if (profileResult.error) throw profileResult.error;
 
@@ -601,13 +591,7 @@ export function ProfessionalProfileEditor() {
       setIsPubliclyListed(Boolean(statusData?.is_publicly_listed));
 
       if (!profile) {
-        if (!onboardingTracked.current) {
-          onboardingTracked.current = true;
-          trackEvent("professional_onboarding_started", {
-            ...professionalAnalytics,
-            source_page: "professional_profile_editor",
-          });
-        }
+        trackProfileStart();
         setProfileViewCount(0);
         setForm((current) => ({
           ...current,
@@ -636,9 +620,7 @@ export function ProfessionalProfileEditor() {
         marketplaceClient.from("provider_matching_profiles")
           .select("delivery_modes,goal_tags,experience_tags,price_min_cents,price_max_cents,availability_summary,currency_code")
           .eq("trainer_profile_id", profile.id).maybeSingle(),
-        marketplaceClient.from("trainer_services")
-          .select("service_category_id,is_primary,service_categories(public_slug,slug)")
-          .eq("trainer_profile_id", profile.id).order("is_primary", { ascending: false }),
+        marketplaceClient.rpc("professional_category_snapshot", { p_trainer_profile_id: profile.id }),
         marketplaceClient.from("certifications")
           .select("id,cert_name,issuing_body,cert_org,cert_id,credential_number,credential_type,issue_date,expiration_date,expiry_date,document_url,supporting_reference_url,verification_status,credential_country_code,credential_jurisdiction,public_display,review_feedback_public")
           .eq("trainer_profile_id", profile.id).eq("is_active", true).order("created_at", { ascending: true }),
@@ -649,14 +631,18 @@ export function ProfessionalProfileEditor() {
           .select("id,name,description,service_mode,duration_minutes,price_min_cents,price_max_cents,pricing_basis,currency_code,contact_for_pricing,is_active,intended_for,included_items,delivery_cadence,minimum_commitment,consultation_type,additional_costs_note")
           .eq("trainer_profile_id", profile.id).order("sort_order", { ascending: true }),
       ]);
+      if (!isMounted) return;
       for (const result of [matchingResult, categoryResult, credentialResult, locationResult, offeringResult]) {
         if (result.error) throw result.error;
       }
 
       const matching = matchingResult.data as MatchingProfileRow | null;
-      const categoryLinks = (categoryResult.data ?? []) as TrainerServiceLinkRow[];
-      const rawCategories = categoryLinks.map((entry) => mapLinkedCategorySlug(entry.service_categories)).filter(Boolean) as string[];
-      const categoryStableIds = normalizeLoadedCategorySelections(rawCategories);
+      const categorySnapshot = categoryResult.data as CategorySnapshot | null;
+      if (!Array.isArray(categorySnapshot?.services)) throw new Error("Invalid professional category snapshot.");
+      const memberships = categorySnapshot.services;
+      const featuredCategory = memberships.find((entry) => entry.is_primary);
+      const rawCategories = memberships.map((entry) => entry.category_slug);
+      setCategoryMemberships(memberships);
       const impliedModes = buildDistinctValues(rawCategories.flatMap((identifier) => getMarketplaceLegacyCategoryMapping(identifier)?.impliedServiceModes ?? []));
       const impliedSpecialties = buildDistinctValues(rawCategories.flatMap((identifier) => getMarketplaceLegacyCategoryMapping(identifier)?.impliedSpecialties ?? []));
       const loadedModes = buildDistinctValues([...parseStringArray(matching?.delivery_modes), ...impliedModes]);
@@ -665,10 +651,10 @@ export function ProfessionalProfileEditor() {
         ? matching.availability_summary as Record<string, unknown>
         : null;
       const socialLinks = profile.social_links;
-      const modernSpecialties = parseStringArray(profile.marketplace_specialties);
-      const loadedSpecialties = modernSpecialties.length > 0
-        ? modernSpecialties
-        : impliedSpecialties;
+      const savedSpecialties = buildDistinctValues(memberships.flatMap((entry) => [entry.primary_specialty, ...entry.secondary_specialties]));
+      const loadedSpecialties = savedSpecialties.length > 0
+        ? savedSpecialties
+        : buildDistinctValues([...parseStringArray(profile.marketplace_specialties), ...impliedSpecialties]);
       const loadedGoals = parseStringArray(profile.marketplace_goal_tags).length > 0
         ? parseStringArray(profile.marketplace_goal_tags)
         : parseStringArray(matching?.goal_tags);
@@ -731,8 +717,8 @@ export function ProfessionalProfileEditor() {
         youtubeUrl: getJsonString(socialLinks, "youtube"),
         linkedinUrl: getJsonString(socialLinks, "linkedin"),
         languages: parseStringArray(profile.languages),
-        primaryCategoryStableId: categoryStableIds[0] ?? "",
-        additionalCategoryStableIds: categoryStableIds.slice(1),
+        primaryCategoryStableId: featuredCategory?.category_slug ?? "",
+        additionalCategoryStableIds: memberships.filter((entry) => !entry.is_primary).map((entry) => entry.category_slug),
       });
 
       const loadedCredentials = (credentialResult.data ?? []) as CertificationRow[];
@@ -788,7 +774,7 @@ export function ProfessionalProfileEditor() {
           && profile.bio?.trim()
           && appUser.profile_photo_url,
       );
-      const hasOffer = Boolean(categoryStableIds[0] && loadedSpecialties.length > 0 && loadedOfferings.length > 0);
+      const hasOffer = categorySelectionValid(memberships) && loadedOfferings.some((offering) => offering.is_active !== false);
       const hasFit = Boolean(
         profile.public_headline?.trim()
           && profile.best_fit_summary?.trim()
@@ -811,15 +797,11 @@ export function ProfessionalProfileEditor() {
       });
     }
 
-    loadProfile().catch((error) => {
-      if (isMounted) {
-        console.warn("Professional profile load failed.", error);
-        setFeedback("We could not load your profile.");
-        setFeedbackType("error");
-      }
-    });
+    loadProfile()
+      .then(() => { if (isMounted) setProfileLoad({ key: profileLoadKey, failed: false }); })
+      .catch(() => { if (isMounted) setProfileLoad({ key: profileLoadKey, failed: true }); });
     return () => { isMounted = false; };
-  }, [professionalAnalytics, reloadVersion, user]);
+  }, [profileLoadKey, userId]);
 
   useEffect(() => {
     if (!user || approvalStatus !== "approved" || approvalTracked.current) return;
@@ -850,6 +832,12 @@ export function ProfessionalProfileEditor() {
 
   function updateService(id: string, updates: Partial<ServiceDraft>) {
     setServices((current) => current.map((service) => service.id === id ? { ...service, ...updates } : service));
+    setFieldErrors((current) => {
+      if (!current.services) return current;
+      const next = { ...current };
+      delete next.services;
+      return next;
+    });
   }
 
   function moveService(id: string, direction: -1 | 1) {
@@ -875,6 +863,7 @@ export function ProfessionalProfileEditor() {
     };
     setServices((current) => [...current, service]);
     setEditingServiceId(service.id);
+    setFocusTarget({ id: `profile-service-${service.id}-name` });
   }
 
   function addCredential() {
@@ -913,6 +902,14 @@ export function ProfessionalProfileEditor() {
   function focusCompletenessItem(section: ProfessionalSectionId, fieldId: string) {
     const target = profileFieldTarget(fieldId);
     setExpandedSections((current) => ({ ...current, [target?.section ?? section]: true }));
+    if (fieldId === "services") {
+      const hidden = services.find(service => !service.isActive && service.name.trim());
+      if (hidden) {
+        setEditingServiceId(hidden.id);
+        setFocusTarget({ id: `profile-service-${hidden.id}-visibility` });
+        return;
+      }
+    }
     if (target) setFocusTarget({ id: target.id });
   }
 
@@ -1097,15 +1094,18 @@ export function ProfessionalProfileEditor() {
         validationTargets.current.location = { id: "profile-region" };
       }
       if (activeServices.length === 0) {
-        errors.services = "Add at least one service.";
-        const service = services.find(service => service.isActive) ?? services[0];
-        if (service) validationTargets.current.services = { id: `profile-service-${service.id}-name`, serviceId: service.id };
+        const hidden = services.find(service => service.name.trim());
+        errors.services = hidden ? "Set at least one service to visible." : "Add at least one service.";
+        const service = hidden ?? services.find(service => service.isActive) ?? services[0];
+        if (service) validationTargets.current.services = {
+          id: `profile-service-${service.id}-${hidden ? "visibility" : "name"}`, serviceId: service.id,
+        };
       }
       const hasPricingContext = Boolean(form.contactForPricing || form.priceFrom.trim())
         || activeServices.some((service) => Boolean(service.contactForPricing || service.priceFrom.trim()));
-      if (!hasPricingContext) {
+      if (activeServices.length > 0 && !hasPricingContext && !errors.services) {
         errors.services = "Add a starting price or choose Contact for pricing.";
-        if (activeServices[0]) validationTargets.current.services = { id: `profile-service-${activeServices[0].id}-priceFrom`, serviceId: activeServices[0].id };
+        validationTargets.current.services = { id: `profile-service-${activeServices[0].id}-priceFrom`, serviceId: activeServices[0].id };
       }
       if (form.availabilityWindows.length === 0) errors.availability = "Choose at least one typical availability window.";
       if (!form.acceptanceStatus) errors.acceptance = "Choose your new-client status.";
@@ -1200,21 +1200,6 @@ export function ProfessionalProfileEditor() {
         profile_photo_url: profilePhotoUrl, profile_photo_storage_path: profilePhotoStoragePath,
       } : null;
 
-      const orderedCategoryStableIds = buildDistinctValues([
-        form.primaryCategoryStableId,
-        ...form.additionalCategoryStableIds.filter((entry) => entry !== form.primaryCategoryStableId),
-      ]);
-      let selectedCategories: ServiceCategoryLookupRow[] = [];
-      if (orderedCategoryStableIds.length > 0) {
-        const categoryResult = await supabase.from("service_categories")
-          .select("id,slug,public_slug").in("slug", orderedCategoryStableIds);
-        if (categoryResult.error) throw categoryResult.error;
-        selectedCategories = orderedCategoryStableIds
-          .map((stableId) => ((categoryResult.data ?? []) as ServiceCategoryLookupRow[]).find((entry) => entry.slug === stableId) ?? null)
-          .filter((entry): entry is ServiceCategoryLookupRow => Boolean(entry));
-        if (selectedCategories.length !== orderedCategoryStableIds.length) throw new Error("One or more selected categories are not available. Refresh and try again.");
-      }
-
 
       const countryCode = normalizeCountryCode(form.countryCode);
       const currencyCode = normalizeCurrencyCode(form.currencyCode, getDefaultCurrencyCode(countryCode));
@@ -1256,12 +1241,12 @@ export function ProfessionalProfileEditor() {
         },
         languages: form.languages,
       };
-      const categoryPayload = selectedCategories.map((category, index) => {
-        const membership = categoryMemberships.find(row => row.service_category_id === category.id);
-        return { service_category_id: category.id, is_primary: index === 0,
-          ...(!publicProfileId ? { primary_specialty: membership?.primary_specialty,
-            secondary_specialties: membership?.secondary_specialties ?? [] } : {}) };
-      });
+      const categoryPayload = categoryMemberships.map((membership) => ({
+        service_category_id: membership.service_category_id,
+        is_primary: membership.is_primary,
+        ...(!publicProfileId ? { primary_specialty: membership.primary_specialty,
+          secondary_specialties: membership.secondary_specialties } : {}),
+      }));
       let locationPayload: Record<string, unknown> | null = null;
       const hasLocation = offersInPerson || Boolean(form.city.trim() || form.state || form.serviceArea.trim() || form.postalCode.trim());
       if (hasLocation) {
@@ -1477,8 +1462,9 @@ export function ProfessionalProfileEditor() {
   }
 
   if (!isConfigured) return <article className="callout"><span className="meta-pill">{t("Configuration needed")}</span><h2>{t("Marketplace access is not configured yet.")}</h2><p>{t("Profile access is temporarily unavailable. Please try again later.")}</p></article>;
-  if (isLoading) return <article className="callout"><span className="meta-pill">{t("Loading")}</span><h2>{t("Loading your profile.")}</h2><p>{t("One moment while we check your marketplace account.")}</p></article>;
+  if (isLoading || (userId && profileLoad?.key !== profileLoadKey)) return <article className="callout"><span className="meta-pill">{t("Loading")}</span><h2>{t("Loading your profile.")}</h2><p>{t("One moment while we check your marketplace account.")}</p></article>;
   if (!user) return <article className="callout"><span className="meta-pill">{t("Professional profile")}</span><h2>{t("Sign in to create your professional profile.")}</h2><div className="button-row"><Link className="button button-primary" href={`/sign-in/?intent=professional&redirect=${encodeURIComponent(localizePathname("/account/professional-profile/", locale))}`}>{t("Sign in")}</Link></div></article>;
+  if (profileLoad?.failed) return <article className="callout"><h2>{t("We could not load your profile.")}</h2><button type="button" className="button button-secondary" onClick={() => setReloadVersion(value => value + 1)}>{publicationCopy.reload}</button></article>;
 
   const approvalLabel = localizeApprovalStatus(approvalStatus, locale);
   const statusMessage = statusMessageOverride ?? getProfessionalStatusMessage(approvalStatus, reviewFeedbackPublic);
@@ -1608,7 +1594,9 @@ export function ProfessionalProfileEditor() {
           {selectedCategoryNotes.map((note) => <div key={note} className="form-note">{t(note)}</div>)}
           <div id="profile-field-services" className="profile-subsection">
             <span className="field-label">{t("Services")} <span aria-hidden="true">*</span></span>
-            <span className="field-help">{t("Service-level pricing is what clients will see first. Duration is optional.")}</span>
+            <span className="field-help">{t("Visible services count toward profile completion. Enter a starting price or choose Contact for pricing.")}</span>
+            <span className="field-help">{t("After choosing Done, save or submit your profile to keep the service.")}</span>
+            <span className="field-help">{t("Approved app offerings appear on your public profile. Manage them in the Elevare app.")}</span>
             <div className="editor-stack">{services.map((service, index) => {
               const isEditing = editingServiceId === service.id || !service.name.trim();
               const modeLabel = service.serviceMode ? localizeServiceMode(service.serviceMode, locale) : t("Flexible");
@@ -1630,7 +1618,7 @@ export function ProfessionalProfileEditor() {
                   <label id={`profile-service-${service.id}-additionalCostsNote`} className="field field-full"><span className="field-label">{t("Additional costs or requirements")} <span className="field-optional">{t("Optional")}</span></span><textarea maxLength={400} rows={2} value={service.additionalCostsNote} onChange={(event) => updateService(service.id, { additionalCostsNote: event.target.value })} placeholder={t("Note any separate facility fees, equipment needs, or other requirements.")} /></label>
                 </div>
                 <label className="checkbox-row"><input type="checkbox" checked={service.contactForPricing} onChange={(event) => updateService(service.id, { contactForPricing: event.target.checked })} /><span>{t("Contact for pricing")}</span></label>
-                <label className="checkbox-row"><input type="checkbox" checked={service.isActive} onChange={(event) => updateService(service.id, { isActive: event.target.checked })} /><span>{t("Show this service on my profile")}</span></label>
+                <label id={`profile-service-${service.id}-visibility`} className="checkbox-row"><input type="checkbox" checked={service.isActive} onChange={(event) => updateService(service.id, { isActive: event.target.checked })} /><span>{t("Show this service on my profile")}</span></label>
                 <div className="compact-card-actions"><button type="button" className="button button-secondary" disabled={!service.name.trim()} onClick={() => setEditingServiceId(null)}>{t("Done")}</button></div>
               </div> : <div key={service.id} className="professional-compact-card"><div><div className="professional-compact-card-title"><strong>{service.name}</strong><span className={`professional-section-status${service.isActive ? " is-complete" : ""}`}>{t(service.isActive ? "Visible" : "Hidden")}</span></div><p>{modeLabel}{service.durationMinutes ? ` · ${service.durationMinutes} min` : ""} · {formatLocalizedServicePricingSummary(service, locale)}</p></div><div className="compact-card-actions"><button type="button" className="button button-secondary" onClick={() => moveService(service.id, -1)} disabled={index === 0} aria-label={`${t("Move up")}: ${service.name}`}>{t("Move up")}</button><button type="button" className="button button-secondary" onClick={() => moveService(service.id, 1)} disabled={index === services.length - 1} aria-label={`${t("Move down")}: ${service.name}`}>{t("Move down")}</button><button type="button" className="button button-secondary" onClick={() => setEditingServiceId(service.id)}>{t("Edit")}</button><button type="button" className="hero-text-link" onClick={() => setServices((current) => current.filter((entry) => entry.id !== service.id))}>{t("Remove")}</button></div></div>;
             })}<button type="button" className="button button-secondary" onClick={addService}>{t("+ Add service")}</button></div>

@@ -3,6 +3,7 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { connection } from "next/server";
 import { mapCategoryCatalog } from "./marketplace-categories.ts";
+import { readPublicAppOfferings } from "./marketplace-app-offerings.ts";
 import { getMarketplaceServerClient } from "./marketplace-server.ts";
 import { professionalCache, professionalIdPattern, publicSlugPattern } from "./professional-cache.ts";
 import { mapPublicMarketplaceRows, type MarketplacePublicTrainerRow, type MarketplaceInternationalTrainerRow, type MarketplacePublicTrustRow } from "./marketplace-public-mapper.ts";
@@ -60,6 +61,19 @@ export const getMarketplaceProfessionalBySlug = cache(async (slug: string) => {
       tags: [professionalCache.slug(slug), ...(professionalIdPattern.test(stableId) ? [professionalCache.id(stableId)] : [])], revalidate: 3600,
     })();
 });
+
+export async function getPublicAppOfferings(profileId: string) {
+  if (!professionalIdPattern.test(profileId)) return [];
+  // The shared RPC applies the app's public visibility and category review rules.
+  const { data, error } = await getMarketplaceServerClient().rpc("professional_category_details", {
+    p_profile_id: profileId,
+  });
+  if (error) {
+    console.warn("Public app offerings could not be loaded.", { code: error.code });
+    return [];
+  }
+  return readPublicAppOfferings(data);
+}
 
 export const getMarketplaceSnapshot = cache(async () => ({
   generatedAt: null, categories: await getMarketplaceCategories(), professionals: await getMarketplaceProfessionals(),

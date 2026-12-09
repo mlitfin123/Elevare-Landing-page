@@ -1811,6 +1811,12 @@ select {
   max-width: 220px;
 }
 
+.professional-hero-media img {
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
 .professional-hero-copy {
   display: grid;
   gap: 16px;

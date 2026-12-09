@@ -18,6 +18,7 @@ import {
   getMarketplaceCategoryBySlug,
   getMarketplaceProfessionalBySlug,
   getMarketplaceProfessionals,
+  getPublicAppOfferings,
 } from "@/lib/marketplace";
 import {
   buildCategoryFaqs,
@@ -38,12 +39,13 @@ import {
 } from "@/lib/marketplace-helpers";
 import { absoluteUrl, siteConfig } from "@/lib/site";
 import type { Locale } from "@/lib/i18n/config";
-import { formatDate, localizePathname } from "@/lib/i18n/config";
+import { formatDate, formatNumber, localizePathname } from "@/lib/i18n/config";
 import {
   buildLocalizedCategoryFaqs,
   formatLocalizedProfessionalPrice,
   formatLocalizedServicePrice,
   formatMarketplaceYears,
+  getMarketplaceCategoryCopy,
   localizeGeneratedCategoryService,
   localizeMarketplaceAvailability,
   localizeMarketplaceCategory,
@@ -70,6 +72,7 @@ async function ProfessionalProfilePage({ slug, locale = "en" }: { slug: string; 
     notFound();
   }
 
+  const appOfferings = await getPublicAppOfferings(professional.id);
   const relatedProfessionals = getRelatedProfessionals(professional, professionals, 3);
   const yearsExperience = locale === "en" ? formatYearsExperience(professional.yearsExperience) : formatMarketplaceYears(professional.yearsExperience, locale);
   const priceSummary = locale === "en"
@@ -257,6 +260,35 @@ async function ProfessionalProfilePage({ slug, locale = "en" }: { slug: string; 
       </section>
 
       <PublicProfessionalTrustSummary professional={professional} />
+
+      {appOfferings.length > 0 ? (
+        <section className="section" aria-labelledby="app-offerings-heading">
+          <div className="section-head">
+            <h2 id="app-offerings-heading" className="section-title">{t("Services from the Elevare app")}</h2>
+          </div>
+          <div className="grid-3">
+            {appOfferings.map((offering) => {
+              const pricingBasis = { per_appointment: "Per appointment", package: "Per package" };
+              const billingPeriod = { weekly: "Per week", monthly: "Per month", quarterly: "Per quarter" };
+              const unit = offering.pricing_basis === "ongoing_period"
+                ? (offering.billing_period ? billingPeriod[offering.billing_period] : null)
+                : pricingBasis[offering.pricing_basis];
+              const category = localizedCategories.find((entry) => entry.stableId === offering.categorySlug)
+                ?? getMarketplaceCategoryCopy(offering.categorySlug.replaceAll("_", "-"), locale);
+              return (
+                <article key={offering.id} className="panel">
+                  <span className="meta-pill">{localizeServiceMode(offering.delivery_mode === "both" ? "hybrid" : offering.delivery_mode, locale)}</span>
+                  <h3>{offering.name}</h3>
+                  {category ? <p className="fine-print">{category.label}</p> : null}
+                  {offering.description ? <p>{offering.description}</p> : null}
+                  <p><strong>{formatNumber(offering.price_cents / 100, locale, { style: "currency", currency: offering.currency })}</strong>{unit ? ` · ${t(unit)}` : null}</p>
+                  {offering.duration_minutes ? <p>{offering.duration_minutes} {t("minutes")}</p> : null}
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
 
       {localizedServices.length > 0 ? (
         <section className="section">

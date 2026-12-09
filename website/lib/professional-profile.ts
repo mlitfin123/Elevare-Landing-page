@@ -257,7 +257,12 @@ export function calculateProfileCompleteness(input: ProfileCompletenessInput) {
         ? Boolean(input.city.trim() && (!isRegionRequired(input.countryCode) || input.state.trim()))
         : input.serviceModes.includes("online"),
     },
-    { id: "services", label: "Add at least one service", section: "offer", complete: input.services.some((service) => service.isActive !== false && service.name.trim()) },
+    {
+      id: "services",
+      label: input.services.some((service) => service.name.trim()) ? "Set at least one service to visible." : "Add at least one service",
+      section: "offer",
+      complete: input.services.some((service) => service.isActive !== false && service.name.trim()),
+    },
     {
       id: "pricing",
       label: "Add pricing context",

@@ -2,9 +2,29 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { readPublicAppOfferings } from "../lib/marketplace-app-offerings.ts";
 
 const projectRoot = process.cwd();
 const readProjectFile = (relativePath: string) => fs.readFileSync(path.join(projectRoot, relativePath), "utf8");
+
+test("public app offerings keep exact pricing and ignore malformed records", () => {
+  const offering = {
+    id: "b102c993-3eaa-4513-890b-ab9dc89360a1",
+    name: "Strength coaching",
+    description: null,
+    duration_minutes: 45,
+    delivery_mode: "both",
+    currency: "BRL",
+    price_cents: 12950,
+    pricing_basis: "ongoing_period",
+    billing_period: "quarterly",
+  };
+  assert.deepEqual(readPublicAppOfferings([{
+    category_slug: "strength_conditioning",
+    offerings: [offering, { ...offering, billing_period: null }, { ...offering, price_cents: -1 }],
+  }]), [{ ...offering, categorySlug: "strength_conditioning" }]);
+  assert.deepEqual(readPublicAppOfferings(null), []);
+});
 
 test("decision-ready public data stays behind the approved live profile view", () => {
   const migration = readProjectFile("../supabase/migrations/20260909200000_decision_ready_professional_profiles.sql");

@@ -92,6 +92,35 @@ try {
     await jump('Service duration must be at least 5 minutes.');
     await focused('#profile-field-services [id$="-durationMinutes"] input');
     assert.equal(await editor.locator('#profile-field-services [id$="-name"] input').inputValue(), 'Synthetic service');
+    await service.locator('[id$="-durationMinutes"] input').fill('45');
+    await service.locator('[id$="-priceFrom"] input').fill('');
+    await service.locator('[id$="-visibility"] input').uncheck();
+    await service.getByRole('button', { name: t('Done'), exact: true }).click();
+    await submit.click();
+    await jump('Set at least one service to visible.');
+    await focused('#profile-field-services [id$="-visibility"] input');
+    const hiddenProgress = editor.locator('.profile-completeness-item:not(#profile-validation button)').filter({ hasText: t('Set at least one service to visible.') });
+    assert.equal(await hiddenProgress.count(), 1);
+    const pricingError = editor.locator('#profile-validation button').filter({ hasText: t('Add a starting price or choose Contact for pricing.') });
+    assert.equal(await pricingError.count(), 0);
+    await service.locator('[id$="-visibility"] input').check();
+    await submit.click();
+    await jump('Add a starting price or choose Contact for pricing.');
+    await service.locator('[id$="-priceFrom"] input').fill('75.50');
+    await service.getByRole('button', { name: t('Done'), exact: true }).click();
+    assert.equal(await pricingError.count(), 0);
+    assert.equal(await hiddenProgress.count(), 0);
+    const savedCard = editor.locator('#profile-field-services .professional-compact-card');
+    await savedCard.getByRole('button', { name: t('Edit'), exact: true }).click();
+    assert.equal(await service.locator('[id$="-priceFrom"] input').inputValue(), '75.50');
+    await service.locator('[id$="-priceFrom"] input').fill('');
+    await submit.click();
+    await jump('Add a starting price or choose Contact for pricing.');
+    await service.getByRole('checkbox', { name: t('Contact for pricing'), exact: true }).check();
+    assert.equal(await pricingError.count(), 0);
+    const progress = editor.locator('.profile-completeness-item').filter({ hasText: t('Add at least one service') });
+    assert.equal(await progress.count(), 0);
+    assert.equal(await hiddenProgress.count(), 0);
     await expand('credentials-heading');
     const credential = editor.locator('#profile-field-credentials .nested-editor-card').first();
     await credential.locator('input').nth(0).fill('Synthetic credential');
@@ -109,4 +138,73 @@ try {
     console.log(`${engine} ${locale}: missing-field summary, collapsed sections, input focus, categories, terms, URLs, nested service/credential editors and unsaved data passed.`);
     await context.close();
   }
+
+  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  await context.addInitScript(({ user, token }) => {
+    localStorage.setItem('elevare_analytics_consent_v1', 'declined');
+    localStorage.setItem('sb-fixture-auth-token', JSON.stringify({ access_token: token, refresh_token: 'fixture', expires_at: 4102444800, expires_in: 3600, token_type: 'bearer', user }));
+  }, { user, token });
+  const owner = { id: '20000000-0000-4000-8000-000000000001', auth_id: user.id, role: 'trainer', is_active: true, profile_photo_url: 'https://fixture.supabase.invalid/photo.jpg' };
+  const profile = {
+    id: '30000000-0000-4000-8000-000000000001',
+    updated_at: '2026-12-09T11:00:00Z',
+    public_slug: 'synthetic-coach',
+    public_display_name: 'Synthetic Coach',
+    professional_title: 'Strength coach',
+    public_headline: 'Strength coaching for beginners',
+    best_fit_summary: 'Adults starting strength training.',
+    bio: 'Synthetic biography for testing profile submission.',
+    marketplace_goal_tags: ['strength'],
+    experience_levels_served: ['beginner'],
+    consultation_expectations: 'Discuss goals and training availability.',
+    country_code: 'US',
+    client_acceptance_status: 'accepting',
+    typical_availability: ['mornings'],
+  };
+  const category = { service_category_id: '40000000-0000-4000-8000-000000000001', category_slug: 'strength_conditioning', is_primary: true, primary_specialty: 'strength', secondary_specialties: [], specialty_status: 'complete', options: ['strength'] };
+  const service = { id: '50000000-0000-4000-8000-000000000001', name: 'Strength coaching', service_mode: 'online', price_min_cents: 6500, is_active: true };
+  const status = { marketplace_status: 'approved', is_publicly_listed: true, public_slug: profile.public_slug };
+  let submitted;
+  await context.route('**/*', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === '/auth/v1/user') return route.fulfill({ json: { ...user, user_metadata: { professional_signup_locale: 'en' } } });
+    if (url.pathname.startsWith('/rest/v1/')) {
+      const fixtures = {
+        users: [owner], trainer_profiles: [profile], marketplace_trainer_profile_status_v1: [status],
+        provider_matching_profiles: [{ delivery_modes: ['online'] }], trainer_service_offerings: [service],
+        'rpc/professional_category_snapshot': { revision: 'fixture', services: [category] },
+      };
+      return route.fulfill({ json: fixtures[url.pathname.slice('/rest/v1/'.length)] ?? [] });
+    }
+    if (url.origin !== base) return route.abort();
+    if (url.pathname === '/api/professional-publication/' && request.method() === 'POST') {
+      submitted = request.postDataJSON();
+      return route.fulfill({
+        json: { propagation: 'current', record: {
+          profile: { ...profile, bio: submitted.profile.profile.bio, updated_at: '2026-12-09T11:01:00Z' },
+          status: { ...status, marketplace_status: 'pending_review', is_publicly_listed: false },
+          credentials: [], locationId: null,
+        } },
+      });
+    }
+    return route.continue();
+  });
+  const page = await context.newPage();
+  await page.goto(base + '/account/professional-profile/', { waitUntil: 'domcontentloaded' });
+  const editor = page.locator('.professional-profile-builder');
+  await editor.waitFor();
+  assert.equal(await editor.locator('article[aria-labelledby="offer-heading"] .professional-section-toggle').getAttribute('aria-expanded'), 'false');
+  await editor.locator('article[aria-labelledby="about-you-heading"] .professional-section-toggle').click();
+  await editor.locator('#profile-field-bio textarea').fill('Updated synthetic biography for profile submission.');
+  await editor.locator('#profile-field-terms input').check();
+  await editor.getByRole('button', { name: 'Submit updates for review', exact: true }).click();
+  await editor.getByText('Profile submitted. Your profile is under review', { exact: false }).waitFor();
+  assert.equal(submitted.version, profile.updated_at);
+  assert.equal(submitted.profile.submit, true);
+  assert.deepEqual(submitted.profile.categories, [{ service_category_id: category.service_category_id, is_primary: true }]);
+  assert.equal(submitted.profile.services[0].id, service.id);
+  assert.equal(await editor.locator('article[aria-labelledby="offer-heading"] .professional-section-toggle').getAttribute('aria-expanded'), 'false');
+  console.log(`${engine} approved profile: saved categories and service reached review submission while the offer section stayed collapsed.`);
+  await context.close();
 } finally { await browser.close(); }
