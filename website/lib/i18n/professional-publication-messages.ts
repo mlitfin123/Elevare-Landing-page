@@ -12,6 +12,12 @@ const en = {
   failed: "We could not save your changes. Your unsaved changes are still here.",
   uncertain: "We could not confirm the save. Reload and review the current profile before saving again.",
   sessionExpired: "Your session expired. Sign in again before saving. Your unsaved changes are still here.",
+  saveRoutine: "Save availability and pricing",
+  routineHelp: "Availability and prices for existing services save immediately. New services, categories, credentials, and profile claims go to review. Your current profile stays live.",
+  routineSaved: "Availability and pricing saved.",
+  routineFailed: "Availability and pricing could not be saved. Check the prices and try again.",
+  reviewQueued: "Your changes are awaiting review. Your current profile stays live.",
+  reviewRejected: "The proposed changes were declined. Your current profile is still live.",
 };
 type Messages = Record<keyof typeof en, string>;
 const es: Messages = {
@@ -27,6 +33,12 @@ const es: Messages = {
   failed: "No pudimos guardar tus cambios. Tus cambios sin guardar siguen aquí.",
   uncertain: "No pudimos confirmar que se guardó. Vuelve a cargar y revisa el perfil actual antes de guardar otra vez.",
   sessionExpired: "Tu sesión venció. Inicia sesión de nuevo antes de guardar. Tus cambios sin guardar siguen aquí.",
+  saveRoutine: "Guardar disponibilidad y precios",
+  routineHelp: "La disponibilidad y los precios de servicios existentes se guardan de inmediato. Los servicios nuevos, las categorías, las credenciales y las afirmaciones del perfil se revisan. Tu perfil actual sigue publicado.",
+  routineSaved: "Se guardaron la disponibilidad y los precios.",
+  routineFailed: "No se pudieron guardar la disponibilidad y los precios. Revisa los precios e inténtalo de nuevo.",
+  reviewQueued: "Tus cambios están pendientes de revisión. Tu perfil actual sigue publicado.",
+  reviewRejected: "Se rechazaron los cambios propuestos. Tu perfil actual sigue publicado.",
 };
 const pt: Messages = {
   saving: "Salvando suas alterações…",
@@ -41,6 +53,12 @@ const pt: Messages = {
   failed: "Não foi possível salvar suas alterações. Suas alterações não salvas continuam aqui.",
   uncertain: "Não foi possível confirmar que foi salvo. Recarregue e revise o perfil atual antes de salvar novamente.",
   sessionExpired: "Sua sessão expirou. Entre novamente antes de salvar. Suas alterações não salvas continuam aqui.",
+  saveRoutine: "Salvar disponibilidade e preços",
+  routineHelp: "A disponibilidade e os preços de serviços existentes são salvos na hora. Novos serviços, categorias, credenciais e declarações do perfil passam por análise. Seu perfil atual continua publicado.",
+  routineSaved: "Disponibilidade e preços salvos.",
+  routineFailed: "Não foi possível salvar a disponibilidade e os preços. Confira os preços e tente novamente.",
+  reviewQueued: "Suas alterações aguardam análise. Seu perfil atual continua publicado.",
+  reviewRejected: "As alterações propostas foram recusadas. Seu perfil atual continua publicado.",
 };
 export const professionalPublicationMessages = { en, "es-419": es, "pt-BR": pt };
 export function getProfessionalPublicationMessages(locale: Locale): Messages {

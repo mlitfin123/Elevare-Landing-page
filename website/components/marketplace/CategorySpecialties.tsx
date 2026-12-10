@@ -6,11 +6,13 @@ import { getMarketplaceCategoryCopy } from '@/lib/i18n/marketplace-content';
 import { MARKETPLACE_TAXONOMY_CATEGORIES } from '@/lib/marketplace-taxonomy';
 import { Locale } from '@/lib/i18n/config';
 
-export default function CategorySpecialties({ profileId, locale, initialServices, onChange, onCatalog }: {
+export default function CategorySpecialties({ profileId, locale, initialServices, onChange, onCatalog, stageChanges = false }: {
   profileId: string | null; locale: Locale; initialServices: CategoryMembership[]; onChange: (services: CategoryMembership[]) => void;
   onCatalog?: (catalog: CategoryCatalog) => void;
+  stageChanges?: boolean;
 }) {
   const copy = categoryCopy[locale];
+  const savedProfileId = stageChanges ? null : profileId;
   const goalLocale = locale.split('-')[0];
   const [snapshot, setSnapshot] = useState<CategorySnapshot>();
   const [catalog, setCatalog] = useState<CategoryCatalog>([]);
@@ -37,7 +39,7 @@ export default function CategorySpecialties({ profileId, locale, initialServices
         const client = getSupabaseBrowserClient();
         if (!client) { setMessage(copy.failed); return; }
         const [saved, options] = await Promise.all([
-          profileId ? client.rpc('professional_category_snapshot', { p_trainer_profile_id: profileId })
+          savedProfileId ? client.rpc('professional_category_snapshot', { p_trainer_profile_id: savedProfileId })
             : Promise.resolve({ data: { revision: '', services: initial.current }, error: null }),
           client.rpc('marketplace_category_catalog'),
         ]);
@@ -47,7 +49,7 @@ export default function CategorySpecialties({ profileId, locale, initialServices
         setSnapshot(saved.data); setDrafts(saved.data.services); setCatalog(catalog); loaded.current?.(catalog); changed.current(saved.data.services);
       }).catch(() => { if (request === generation.current) setMessage(copy.failed); });
     return () => { generation.current = request + 1; };
-  }, [profileId, reload, copy.failed]);
+  }, [savedProfileId, reload, copy.failed]);
   async function run(action: () => PromiseLike<{ data: CategorySnapshot | null; error: unknown }>, savedCategory?: string) {
     if (pending.current || !snapshot) return;
     const request = generation.current;
@@ -67,7 +69,7 @@ export default function CategorySpecialties({ profileId, locale, initialServices
     finally { pending.current = false; setBusy(false); }
   }
   function categories(ids: string[], featured: string) {
-    if (!profileId) {
+    if (!savedProfileId) {
       const next = ids.flatMap(id => {
         const category = catalog.find(row => row.id === id);
         if (!category) return [];
@@ -87,7 +89,7 @@ export default function CategorySpecialties({ profileId, locale, initialServices
   function update(id: string, patch: Partial<CategoryMembership>) {
     const next = drafts.map(service => service.service_category_id === id ? { ...service, ...patch } : service);
     setDrafts(next);
-    if (!profileId) changed.current(next);
+    if (!savedProfileId) changed.current(next);
   }
   const label = (slug: string) => {
     const entry = MARKETPLACE_TAXONOMY_CATEGORIES.find(category => category.stableId === slug);
@@ -97,7 +99,7 @@ export default function CategorySpecialties({ profileId, locale, initialServices
   return <section className="profile-subsection">
     <h3>{copy.title}</h3><p>{copy.hint}</p>
     {message ? <p role="status">{message}</p> : null}
-    {profileId || message ? <button type="button" disabled={busy} className="button button-secondary" onClick={() => setReload(value => value + 1)}>{copy.reload}</button> : null}
+    {savedProfileId || message ? <button type="button" disabled={busy} className="button button-secondary" onClick={() => setReload(value => value + 1)}>{copy.reload}</button> : null}
     {snapshot ? <fieldset disabled={busy} style={{ border: 0, padding: 0 }}>
       {drafts.map(service => {
         const options = catalog.find(category => category.id === service.service_category_id)?.options ?? [];
@@ -112,14 +114,14 @@ export default function CategorySpecialties({ profileId, locale, initialServices
             <input type="checkbox" checked={service.secondary_specialties.includes(option.id)} disabled={!service.secondary_specialties.includes(option.id) && service.secondary_specialties.length >= 3}
               onChange={event => update(service.service_category_id, { secondary_specialties: event.target.checked ? [...service.secondary_specialties, option.id] : service.secondary_specialties.filter(value => value !== option.id) })} />{option.labels[goalLocale] ?? option.labels.en ?? option.id}
           </label>)}</fieldset>
-          {profileId ? <button type="button" className="button button-secondary" disabled={!service.primary_specialty} onClick={() => {
+          {savedProfileId ? <button type="button" className="button button-secondary" disabled={!service.primary_specialty} onClick={() => {
             const client = getSupabaseBrowserClient(); if (client) void run(() => client.rpc('save_category_specialties', {
               p_profile_id: profileId, p_category_id: service.service_category_id, p_expected_updated_at: service.updated_at,
               p_primary: service.primary_specialty, p_secondary: service.secondary_specialties,
             }), service.service_category_id);
           }}>{copy.save}</button> : null}
           {drafts.length > 1 ? <button type="button" onClick={() => {
-            if (!window.confirm(copy.confirm)) return;
+            if (!stageChanges && !window.confirm(copy.confirm)) return;
             const kept = drafts.filter(row => row.service_category_id !== service.service_category_id);
             categories(kept.map(row => row.service_category_id), (kept.find(row => row.is_primary) ?? kept[0]).service_category_id);
           }}>{copy.remove}</button> : null}

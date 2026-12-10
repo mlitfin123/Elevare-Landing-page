@@ -21,6 +21,9 @@ export async function requestProfessionalPublication(
       || typeof result.record?.profile?.updated_at !== "string"
       || !result.record?.status || !Array.isArray(result.record?.credentials)
     )) return failure("network");
+    if ((payload.action === "routine" || payload.action === "profile_review") && (
+      typeof result.record?.id !== "string" || typeof result.record?.updated_at !== "string"
+    )) return failure("network");
     return { data: result.record, error: null, propagation: result.propagation as string };
   } catch { return failure("network"); }
 }

@@ -150,6 +150,8 @@ try {
     updated_at: '2026-12-09T11:00:00Z',
     public_slug: 'synthetic-coach',
     public_display_name: 'Synthetic Coach',
+    profile_live: true,
+    verification_status: 'verified',
     professional_title: 'Strength coach',
     public_headline: 'Strength coaching for beginners',
     best_fit_summary: 'Adults starting strength training.',
@@ -164,6 +166,8 @@ try {
   const category = { service_category_id: '40000000-0000-4000-8000-000000000001', category_slug: 'strength_conditioning', is_primary: true, primary_specialty: 'strength', secondary_specialties: [], specialty_status: 'complete', options: ['strength'] };
   const service = { id: '50000000-0000-4000-8000-000000000001', name: 'Strength coaching', service_mode: 'online', price_min_cents: 6500, is_active: true };
   const status = { marketplace_status: 'approved', is_publicly_listed: true, public_slug: profile.public_slug };
+  const routineVersion = '2026-12-09T11:01:00Z';
+  let routine;
   let submitted;
   await context.route('**/*', async (route) => {
     const request = route.request();
@@ -174,19 +178,19 @@ try {
         users: [owner], trainer_profiles: [profile], marketplace_trainer_profile_status_v1: [status],
         provider_matching_profiles: [{ delivery_modes: ['online'] }], trainer_service_offerings: [service],
         'rpc/professional_category_snapshot': { revision: 'fixture', services: [category] },
+        'rpc/marketplace_current_website_profile_review': null,
       };
       return route.fulfill({ json: fixtures[url.pathname.slice('/rest/v1/'.length)] ?? [] });
     }
     if (url.origin !== base) return route.abort();
     if (url.pathname === '/api/professional-publication/' && request.method() === 'POST') {
-      submitted = request.postDataJSON();
-      return route.fulfill({
-        json: { propagation: 'current', record: {
-          profile: { ...profile, bio: submitted.profile.profile.bio, updated_at: '2026-12-09T11:01:00Z' },
-          status: { ...status, marketplace_status: 'pending_review', is_publicly_listed: false },
-          credentials: [], locationId: null,
-        } },
-      });
+      const payload = request.postDataJSON();
+      if (payload.action === 'routine') {
+        routine = payload;
+        return route.fulfill({ json: { propagation: 'current', record: { id: profile.id, updated_at: routineVersion } } });
+      }
+      submitted = payload;
+      return route.fulfill({ json: { propagation: 'current', record: { id: '70000000-0000-4000-8000-000000000001', updated_at: routineVersion } } });
     }
     return route.continue();
   });
@@ -197,14 +201,22 @@ try {
   assert.equal(await editor.locator('article[aria-labelledby="offer-heading"] .professional-section-toggle').getAttribute('aria-expanded'), 'false');
   await editor.locator('article[aria-labelledby="about-you-heading"] .professional-section-toggle').click();
   await editor.locator('#profile-field-bio textarea').fill('Updated synthetic biography for profile submission.');
+  await editor.getByRole('button', { name: 'Save availability and pricing' }).click();
+  await editor.getByText('Availability and pricing saved.', { exact: true }).waitFor();
+  assert.equal(routine.version, profile.updated_at);
+  assert.equal(routine.routine.status, 'accepting');
+  assert.equal(routine.routine.services[0].price_min_cents, service.price_min_cents);
+  assert.equal(routine.profile, undefined);
+  assert.equal(submitted, undefined);
   await editor.locator('#profile-field-terms input').check();
   await editor.getByRole('button', { name: 'Submit updates for review', exact: true }).click();
-  await editor.getByText('Profile submitted. Your profile is under review', { exact: false }).waitFor();
-  assert.equal(submitted.version, profile.updated_at);
+  await editor.getByText('Your changes are awaiting review. Your current profile stays live.', { exact: true }).waitFor();
+  assert.equal(submitted.action, 'profile_review');
+  assert.equal(submitted.version, routineVersion);
   assert.equal(submitted.profile.submit, true);
-  assert.deepEqual(submitted.profile.categories, [{ service_category_id: category.service_category_id, is_primary: true }]);
+  assert.deepEqual(submitted.profile.categories, [{ service_category_id: category.service_category_id, is_primary: true, primary_specialty: 'strength', secondary_specialties: [] }]);
   assert.equal(submitted.profile.services[0].id, service.id);
   assert.equal(await editor.locator('article[aria-labelledby="offer-heading"] .professional-section-toggle').getAttribute('aria-expanded'), 'false');
-  console.log(`${engine} approved profile: saved categories and service reached review submission while the offer section stayed collapsed.`);
+  console.log(`${engine} approved profile: routine edits saved without review and material edits were queued with the approved profile still live.`);
   await context.close();
 } finally { await browser.close(); }

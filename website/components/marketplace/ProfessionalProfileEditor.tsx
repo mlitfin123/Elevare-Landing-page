@@ -467,6 +467,9 @@ export function ProfessionalProfileEditor() {
   const [focusTarget, setFocusTarget] = useState<{ id: string } | null>(null);
   const validationTargets = useRef<Record<string, { id: string; serviceId?: string; credentialId?: string }>>({});
   const [approvalStatus, setApprovalStatus] = useState("draft");
+  const [hasPublishedProfile, setHasPublishedProfile] = useState(false);
+  const [websiteReviewStatus, setWebsiteReviewStatus] = useState<string | null>(null);
+  const publishedServiceIds = useRef(new Set<string>());
   const [reviewFeedbackPublic, setReviewFeedbackPublic] = useState<string | null>(null);
   const [publicProfileId, setPublicProfileId] = useState<string | null>(null);
   const [profileViewCount, setProfileViewCount] = useState<number | null | undefined>(undefined);
@@ -504,17 +507,17 @@ export function ProfessionalProfileEditor() {
     });
   });
 
+  const snapshot = useMemo(() => JSON.stringify({ form, credentials, services, removeCurrentPhoto,
+    photo: selectedPhotoFile ? [selectedPhotoFile.name, selectedPhotoFile.size, selectedPhotoFile.lastModified] : null,
+    documents: Object.entries(selectedCredentialFiles).map(([id, file]) => [id, file.name, file.size, file.lastModified]),
+  }), [form, credentials, services, removeCurrentPhoto, selectedPhotoFile, selectedCredentialFiles]);
   useEffect(() => {
-    const snapshot = JSON.stringify({ form, credentials, services, removeCurrentPhoto,
-      photo: selectedPhotoFile ? [selectedPhotoFile.name, selectedPhotoFile.size, selectedPhotoFile.lastModified] : null,
-      documents: Object.entries(selectedCredentialFiles).map(([id, file]) => [id, file.name, file.size, file.lastModified]),
-    });
     if (resetSavedFormSnapshot.current) {
       savedFormSnapshot.current = snapshot;
       resetSavedFormSnapshot.current = false;
       setIsDirty(false);
     } else setIsDirty(snapshot !== savedFormSnapshot.current);
-  }, [form, credentials, services, removeCurrentPhoto, selectedPhotoFile, selectedCredentialFiles]);
+  }, [snapshot]);
 
   const selectedCategoryStableIds = useMemo(
     () => buildDistinctValues([form.primaryCategoryStableId, ...form.additionalCategoryStableIds]),
@@ -585,6 +588,10 @@ export function ProfessionalProfileEditor() {
 
       const statusData = statusResult.data as TrainerProfileStatusRow | null;
       const profile = profileResult.data as TrainerProfileRow | null;
+      const published = profile?.profile_live === true && profile.verification_status === "verified";
+      setHasPublishedProfile(published);
+      setWebsiteReviewStatus(null);
+      publishedServiceIds.current = new Set();
       setApprovalStatus(statusData?.marketplace_status ?? "draft");
       setReviewFeedbackPublic(statusData?.review_feedback_public ?? profile?.review_feedback_public ?? null);
       setStatusMessageOverride(statusData?.status_message ?? null);
@@ -616,7 +623,7 @@ export function ProfessionalProfileEditor() {
         setProfileViewCount(!viewCountResult.error && Number.isSafeInteger(count) && count >= 0 ? count : null);
       }
 
-      const [matchingResult, categoryResult, credentialResult, locationResult, offeringResult] = await Promise.all([
+      const [matchingResult, categoryResult, credentialResult, locationResult, offeringResult, reviewResult] = await Promise.all([
         marketplaceClient.from("provider_matching_profiles")
           .select("delivery_modes,goal_tags,experience_tags,price_min_cents,price_max_cents,availability_summary,currency_code")
           .eq("trainer_profile_id", profile.id).maybeSingle(),
@@ -630,6 +637,7 @@ export function ProfessionalProfileEditor() {
         marketplaceClient.from("trainer_service_offerings")
           .select("id,name,description,service_mode,duration_minutes,price_min_cents,price_max_cents,pricing_basis,currency_code,contact_for_pricing,is_active,intended_for,included_items,delivery_cadence,minimum_commitment,consultation_type,additional_costs_note")
           .eq("trainer_profile_id", profile.id).order("sort_order", { ascending: true }),
+        published ? marketplaceClient.rpc("marketplace_current_website_profile_review") : Promise.resolve(null),
       ]);
       if (!isMounted) return;
       for (const result of [matchingResult, categoryResult, credentialResult, locationResult, offeringResult]) {
@@ -744,6 +752,10 @@ export function ProfessionalProfileEditor() {
       }
 
       const loadedOfferings = (offeringResult.data ?? []) as ServiceOfferingRow[];
+      if (published) {
+        publishedServiceIds.current = new Set(loadedOfferings.map((offering) => offering.id));
+        setWebsiteReviewStatus(reviewResult?.data?.status ?? null);
+      }
       if (loadedOfferings.length > 0) {
         setServices(loadedOfferings.map((offering) => ({
           id: offering.id,
@@ -1124,8 +1136,8 @@ export function ProfessionalProfileEditor() {
     const supabase = getSupabaseBrowserClient();
     if (!supabase || !user || !selectedPhotoFile) return null;
     const extension = selectedPhotoFile.name.split(".").pop()?.toLowerCase() ?? "png";
-    const filePath = `${user.id}/profile_${selectedPhotoFile.lastModified}_${selectedPhotoFile.size}.${extension}`;
-    const uploadResult = await supabase.storage.from("profile-photos").upload(filePath, selectedPhotoFile, { cacheControl: "3600", upsert: true });
+    const filePath = `${user.id}/profile_${crypto.randomUUID()}.${extension}`;
+    const uploadResult = await supabase.storage.from("profile-photos").upload(filePath, selectedPhotoFile, { cacheControl: "3600" });
     if (uploadResult.error) throw uploadResult.error;
     const { data } = supabase.storage.from("profile-photos").getPublicUrl(filePath);
     return { publicUrl: data.publicUrl, storagePath: filePath };
@@ -1142,6 +1154,60 @@ export function ProfessionalProfileEditor() {
     const result = await saveProfessionalSection({ action: "retry" });
     setPropagationDelayed(result.propagation !== "current");
     setFeedback(result.propagation === "current" ? publicationCopy.propagated : publicationCopy.delayed);
+  }
+
+  async function saveRoutineChanges() {
+    if (!user || !profileVersion || saveInFlight.current || saveConflict) return;
+    const pricing = (source: Pick<ServiceDraft, "priceFrom" | "priceTo" | "pricingBasis" | "contactForPricing">) => ({
+      min_cents: source.contactForPricing ? null : dollarsToCents(source.priceFrom),
+      max_cents: source.contactForPricing ? null : dollarsToCents(source.priceTo),
+      basis: source.contactForPricing ? null : source.pricingBasis || null,
+      contact: source.contactForPricing,
+    });
+    const price = pricing(form);
+    const currency = normalizeCurrencyCode(form.currencyCode, getDefaultCurrencyCode(form.countryCode));
+    const servicePrices = services.filter((service) => publishedServiceIds.current.has(service.id)).map((service) => {
+      const currentPrice = pricing(service);
+      return { id: service.id, price_min_cents: currentPrice.min_cents, price_max_cents: currentPrice.max_cents,
+        pricing_basis: currentPrice.basis, contact_for_pricing: currentPrice.contact, currency_code: currency };
+    });
+    saveInFlight.current = true;
+    setIsSaving(true);
+    setFeedback(null);
+    try {
+      const result = await saveProfessionalSection({
+        action: "routine", version: profileVersion,
+        routine: { ...price, currency, status: form.acceptanceStatus, availability: form.availabilityWindows, services: servicePrices },
+      });
+      if (result.error) {
+        if (["conflict", "network"].includes(result.error.code)) setSaveConflict(true);
+        setFeedback(result.error.code === "conflict" ? publicationCopy.conflict
+          : result.error.code === "network" ? publicationCopy.uncertain
+          : result.error.code === "unauthorized" ? publicationCopy.sessionExpired
+          : publicationCopy.routineFailed);
+        setFeedbackType("error");
+        return;
+      }
+      setProfileVersion((result.data as { updated_at: string }).updated_at);
+      const previous = JSON.parse(savedFormSnapshot.current) as { form: ProfessionalFormState; services: ServiceDraft[] };
+      const copyPricing = (fields: Pick<ServiceDraft, "priceFrom" | "priceTo" | "pricingBasis" | "currencyCode" | "contactForPricing">) => ({
+        priceFrom: fields.priceFrom, priceTo: fields.priceTo, pricingBasis: fields.pricingBasis,
+        currencyCode: fields.currencyCode, contactForPricing: fields.contactForPricing,
+      });
+      previous.form = { ...previous.form, ...copyPricing(form), acceptanceStatus: form.acceptanceStatus, availabilityWindows: form.availabilityWindows };
+      previous.services = previous.services.map((savedService) => {
+        const editedService = services.find((entry) => entry.id === savedService.id && publishedServiceIds.current.has(entry.id));
+        return editedService ? { ...savedService, ...copyPricing(editedService) } : savedService;
+      });
+      savedFormSnapshot.current = JSON.stringify(previous);
+      setIsDirty(snapshot !== savedFormSnapshot.current);
+      setPropagationDelayed(result.propagation === "delayed");
+      setFeedback(result.propagation === "delayed" ? publicationCopy.delayed : publicationCopy.routineSaved);
+      setFeedbackType("success");
+    } finally {
+      saveInFlight.current = false;
+      setIsSaving(false);
+    }
   }
 
   async function handleSave(nextStatus: "draft" | "pending_review") {
@@ -1244,7 +1310,7 @@ export function ProfessionalProfileEditor() {
       const categoryPayload = categoryMemberships.map((membership) => ({
         service_category_id: membership.service_category_id,
         is_primary: membership.is_primary,
-        ...(!publicProfileId ? { primary_specialty: membership.primary_specialty,
+        ...(!publicProfileId || hasPublishedProfile ? { primary_specialty: membership.primary_specialty,
           secondary_specialties: membership.secondary_specialties } : {}),
       }));
       let locationPayload: Record<string, unknown> | null = null;
@@ -1337,13 +1403,13 @@ export function ProfessionalProfileEditor() {
         }
 
       }
-      if (nextStatus === "pending_review") {
+      if (nextStatus === "pending_review" && !hasPublishedProfile) {
         const localeUpdate = await supabase.auth.updateUser({ data: { professional_signup_locale: locale } });
         if (localeUpdate.error) throw localeUpdate.error;
       }
       mutationMayHaveCommitted = true;
       const result = await saveProfessionalSection({
-        action: "profile", version: profileVersion,
+        action: hasPublishedProfile ? "profile_review" : "profile", version: profileVersion,
         profile: { profile: profilePayload, photo: photoPayload, categories: categoryPayload,
           location: locationPayload, services: servicePayload, credentials: credentialRows,
           submit: nextStatus === "pending_review", attestationVersion: PROFESSIONAL_ATTESTATION_VERSION, country: countryCode },
@@ -1356,6 +1422,16 @@ export function ProfessionalProfileEditor() {
       committed = true;
       resetSavedFormSnapshot.current = true;
       credentialRecordsSaved = true;
+      if (hasPublishedProfile) {
+        savedFormSnapshot.current = snapshot;
+        resetSavedFormSnapshot.current = false;
+        setWebsiteReviewStatus("pending");
+        setHasAcceptedProfessionalTerms(false);
+        setFeedback(publicationCopy.reviewQueued);
+        setFeedbackType("success");
+        setIsDirty(false);
+        return;
+      }
       const saved = result.data as { profile: TrainerProfileRow; status: TrainerProfileStatusRow; locationId: string | null; credentials: CertificationRow[] };
       const profileId = saved.profile.id;
       const savedSlug = saved.profile.public_slug ?? profileSlug;
@@ -1581,7 +1657,7 @@ export function ProfessionalProfileEditor() {
           translate={t}
         />
         {expandedSections.offer ? <div className="professional-section-body">
-          <div id="profile-field-specialties"><CategorySpecialties profileId={publicProfileId || null} locale={locale} initialServices={categoryMemberships} onCatalog={setCategoryCatalog} onChange={memberships => {
+          <div id="profile-field-specialties"><CategorySpecialties profileId={publicProfileId || null} locale={locale} stageChanges={hasPublishedProfile} initialServices={categoryMemberships} onCatalog={setCategoryCatalog} onChange={memberships => {
             setCategoryMemberships(memberships);
             const featured = memberships.find(row => row.is_primary);
             setForm(current => ({ ...current, primaryCategoryStableId: featured?.category_slug ?? '',
@@ -1826,7 +1902,15 @@ export function ProfessionalProfileEditor() {
         <button type="button" className="button button-secondary" onClick={() => setIsPreviewing((current) => !current)}>{t(isPreviewing ? "Hide profile preview" : "Preview public profile")}</button>
         {isPreviewing ? <div className="professional-private-preview"><span className="meta-pill">{t("Private preview")}</span><div className="professional-preview-grid">{previewPhoto ? <img src={previewPhoto} alt={t("Private profile preview")} /> : <div className="profile-photo-placeholder">{t("Photo preview")}</div>}<div><h3>{form.displayName || t("Your name")}</h3><p className="professional-title-copy">{form.professionalTitle || t("Your professional title")}</p><p>{form.bio || t("Your bio will appear here.")}</p><div className="tag-row">{form.selectedSpecialties.slice(0, 6).map((specialty) => <span key={specialty} className="tag-chip">{specialtyLabel(specialty)}</span>)}</div></div></div>{activePreviewServices.length > 0 ? <div className="grid-3">{activePreviewServices.map((service) => <div key={service.id} className="nested-editor-card"><strong>{service.name}</strong><p>{service.description || t("Service details")}</p></div>)}</div> : null}</div> : null}
         <label id="profile-field-terms" className="checkbox-row professional-attestation"><input type="checkbox" checked={hasAcceptedProfessionalTerms} onChange={(event) => setHasAcceptedProfessionalTerms(event.target.checked)} /><span>{t(PROFESSIONAL_ATTESTATION_TEXT)} {t("I understand that marketplace approval does not establish legal authorization in every jurisdiction. I agree to the")} <a href={localizePathname("/terms-of-service/", locale)}>{t("Terms of Service")}</a> {t("and acknowledge the")} <a href={localizePathname("/privacy-policy/", locale)}>{t("Privacy Policy")}</a>.</span></label><FieldError name="terms" errors={fieldErrors} translate={t} />
-        <div className="form-actions"><div className="button-row">{approvalStatus !== "approved" ? <button type="button" className="button button-secondary" onClick={() => handleSave("draft")} disabled={isSaving || saveConflict}>{t(isSaving ? "Saving..." : "Save draft")}</button> : null}<button type="button" className="button button-primary" onClick={() => handleSave("pending_review")} disabled={isSaving || saveConflict}>{t(isSaving ? "Submitting..." : approvalStatus === "approved" ? "Submit updates for review" : "Submit for review")}</button></div>      <p role="status" aria-live="polite">{isSaving ? publicationCopy.saving : null}</p>
+        {hasPublishedProfile ? <p className="field-help">{publicationCopy.routineHelp}</p> : null}
+        {websiteReviewStatus === "pending" && feedback !== publicationCopy.reviewQueued ? <p role="status">{publicationCopy.reviewQueued}</p> : null}
+        {websiteReviewStatus === "rejected" ? <p role="status">{publicationCopy.reviewRejected}</p> : null}
+        <div className="form-actions"><div className="button-row">
+          {hasPublishedProfile
+            ? <button type="button" className="button button-primary" onClick={saveRoutineChanges} disabled={isSaving || saveConflict}>{publicationCopy.saveRoutine}</button>
+            : <button type="button" className="button button-secondary" onClick={() => handleSave("draft")} disabled={isSaving || saveConflict}>{t(isSaving ? "Saving..." : "Save draft")}</button>}
+          <button type="button" className={`button ${hasPublishedProfile ? "button-secondary" : "button-primary"}`} onClick={() => handleSave("pending_review")} disabled={isSaving || saveConflict}>{t(isSaving ? "Submitting..." : hasPublishedProfile ? "Submit updates for review" : "Submit for review")}</button>
+        </div><p role="status" aria-live="polite">{isSaving ? publicationCopy.saving : null}</p>
       {propagationDelayed ? <button type="button" className="button button-secondary" onClick={() => void retryPropagation()}>{publicationCopy.retry}</button> : null}
       {saveConflict ? <button type="button" className="button button-secondary" onClick={() => { setSaveConflict(false); setReloadVersion((value) => value + 1); }}>{publicationCopy.reload}</button> : null}
 {feedback ? <div className={`form-feedback ${feedbackType === "error" ? "is-error" : "is-success"}`} role="status">{t(feedback)}</div> : null}

@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   let payload: Record<string, unknown>;
   try { payload = await readBoundedJson(request, 131072) as Record<string, unknown>; }
   catch { return Response.json({ error: "invalid_request" }, { status: 400 }); }
-  if (!payload || !["availability", "confirmation", "retry", "profile"].includes(String(payload.action))) return Response.json({ error: "invalid_request" }, { status: 400 });
+  if (!payload || !["availability", "confirmation", "retry", "profile", "routine", "profile_review"].includes(String(payload.action))) return Response.json({ error: "invalid_request" }, { status: 400 });
   try {
     // Supabase verifies this token and all mutations execute as the professional,
     // preserving database review guards and RLS. No privileged write client.
@@ -20,16 +20,23 @@ export async function POST(request: Request) {
     let record: unknown = null;
     if (payload.action !== "retry") {
       const rpc = payload.action === "availability" ? "marketplace_update_professional_availability"
-        : payload.action === "confirmation" ? "marketplace_confirm_professional_profile" : "marketplace_save_professional_profile";
-      const args = payload.action === "profile" ? { p_expected_updated_at: payload.version ?? null, p_payload: payload.profile }
-        : { p_expected_updated_at: payload.version ?? null, ...(payload.action === "availability" ? { p_status: payload.status } : {}) };
+        : payload.action === "confirmation" ? "marketplace_confirm_professional_profile"
+        : payload.action === "routine" ? "marketplace_save_website_routine"
+        : payload.action === "profile_review" ? "marketplace_request_website_profile_review"
+        : "marketplace_save_professional_profile";
+      const version = { p_expected_updated_at: payload.version ?? null };
+      const args = payload.action === "profile" ? { ...version, p_payload: payload.profile }
+        : payload.action === "profile_review" ? { ...version, p_proposal: payload.profile }
+        : payload.action === "routine" ? { ...version, p_routine: payload.routine }
+        : payload.action === "availability" ? { ...version, p_status: payload.status } : version;
       const result = await client.rpc(rpc, args);
       if (result.error) {
-        const conflict = result.error.code === "40001" || /changed in another session/.test(result.error.message);
+        const conflict = result.error.code === "40001" || /changed in another session|website_editor_reload_required/.test(result.error.message);
         return Response.json({ error: conflict ? "conflict" : "save_failed" }, { status: conflict ? 409 : 422 });
       }
       record = result.data;
     }
+    if (payload.action === "profile_review") return Response.json({ record, propagation: "current" }, { headers: { "cache-control": "no-store" } });
     const { data: profile, error } = await client.from("trainer_profiles").select("id").eq("user_id", ownerId).single();
     // A committed save is never reported as a failed write if propagation fails.
     const propagation = error || !profile ? "delayed" : await tryRevalidateProfessional(profile.id);
