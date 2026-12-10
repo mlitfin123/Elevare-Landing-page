@@ -45,7 +45,7 @@ try {
       primary_specialty text,secondary_specialties text[],specialty_status text,primary key(trainer_profile_id,service_category_id));
     create table certifications(id uuid primary key,trainer_profile_id uuid,trainer_id uuid,cert_name text,issuing_body text,
       expiration_date date,document_url text,verification_status text,verified_at timestamptz,revoked_at timestamptz,is_active boolean);
-    create table professional_scope_reviews(trainer_profile_id uuid primary key,revision bigint,status text);
+    create table professional_scope_reviews(trainer_profile_id uuid primary key,revision bigint,status text,regulated_claims boolean default false);
     create view marketplace_website_professionals_v1 as
       select p.id as professional_id,p.bio from trainer_profiles p join users u on u.id = p.user_id
       join professional_scope_reviews r on r.trainer_profile_id = p.id
@@ -87,13 +87,22 @@ try {
   await db.exec(`
     insert into trainer_profiles values ('${profile}','${user}','${firstVersion}',true,'verified',null,'fixture-coach','Fixture Coach',
       'Original biography','accepting',true,array['mornings'],7500,null,'session','USD',false);
-    insert into professional_scope_reviews values ('${profile}',1,'approved');
+    insert into professional_scope_reviews(trainer_profile_id,revision,status) values ('${profile}',1,'approved');
     insert into trainer_service_offerings values ('${service}','${profile}','Original service','Approved description',true,7500,null,'session','USD',false,now()),
       ('${otherService}','${otherProfile}','Different owner',null,true,4500,null,'session','USD',false,now());
     insert into service_categories values ('${category}','Strength training'), ('${newCategory}','Personal Training');
     insert into trainer_services values ('${profile}','${category}',true,'strength','{}','complete');
   `);
+  if (process.env.WEBSITE_PROFILE_LEGACY_SCOPE === "1") {
+    await db.exec(`
+      drop function review_launch_scope(uuid,bigint,text,jsonb,text,text,text,text);
+      create function review_launch_scope(uuid,bigint,boolean,boolean,boolean,text,text,text)
+        returns void language sql as $$ update professional_scope_reviews set status='approved',regulated_claims=$5
+          where trainer_profile_id=$1 and revision=$2 and $3 and $4 $$;
+    `);
+  }
   await db.exec(await readFile(new URL("../../../supabase/migrations/202612090002_website_profile_revisions.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("../../../supabase/migrations/202612090003_website_profile_scope_review_contract.sql", import.meta.url), "utf8"));
   const routine = {
     status: "waitlist", availability: ["evenings"], min_cents: 8500, max_cents: null, basis: "session", contact: false, currency: "USD",
     services: [{ id: service, price_min_cents: 8500, price_max_cents: null, pricing_basis: "session", currency_code: "USD", contact_for_pricing: false }],
@@ -138,6 +147,7 @@ try {
   assert.deepEqual(await one("select name, price_min_cents from trainer_service_offerings where id=$1", [service]), {name:"Reviewed strength service",price_min_cents:8500});
   assert.equal((await one("select verification_status from certifications where id=$1",[credential])).verification_status, "pending");
   assert.equal((await one("select count(*)::int n from trainer_services")).n, 2);
+  assert.deepEqual((await one("select review_checks from website_profile_review.revisions where id=$1", [replacement.id])).review_checks, checks);
   console.log("Website profile review: ownership, private staging, live routine saves, rejection, approval, retries and credential verification passed.");
 } finally {
   await db.close();
