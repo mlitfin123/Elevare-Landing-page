@@ -12,6 +12,10 @@ export async function requestProfessionalPublication(
       if (response.status === 401) return failure("unauthorized");
       if (response.status === 409) return failure("conflict");
       if (response.status >= 500) return failure("network");
+      if (response.status === 422 && payload.action === "profile_details") {
+        const code = (await response.json()).error;
+        if (code === "introduction_review" || code === "location_review") return failure(code);
+      }
       return failure(response.status === 400 ? "invalid_request" : "save_failed");
     }
     const result = await response.json();
@@ -21,9 +25,10 @@ export async function requestProfessionalPublication(
       || typeof result.record?.profile?.updated_at !== "string"
       || !result.record?.status || !Array.isArray(result.record?.credentials)
     )) return failure("network");
-    if ((payload.action === "routine" || payload.action === "profile_review") && (
+    if (["routine", "profile_review", "profile_details"].includes(String(payload.action)) && (
       typeof result.record?.id !== "string" || typeof result.record?.updated_at !== "string"
     )) return failure("network");
+    if (payload.action === "profile_details" && result.record?.photo_url !== null && typeof result.record?.photo_url !== "string") return failure("network");
     return { data: result.record, error: null, propagation: result.propagation as string };
   } catch { return failure("network"); }
 }

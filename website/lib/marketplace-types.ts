@@ -78,6 +78,7 @@ export type ProfessionalProfileRecord = {
   publicHeadline: string | null;
   bestFitSummary: string | null;
   bio: string;
+  websiteIntroduction?: string | null;
   yearsExperience: number | null;
   specialties: string[];
   goalTags: string[];

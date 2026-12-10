@@ -25,8 +25,9 @@ async function as(role, actor) {
 
 try {
   await db.exec(`
-    create role anon; create role authenticated; create role service_role;
-    create schema auth; create schema storage;
+    create role anon; create role authenticated; create role service_role bypassrls;
+    create schema auth; create schema storage; create schema website_profile_listing;
+    grant usage on schema website_profile_listing to service_role;
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('tests.uid',true),'')::uuid $$;
     grant usage on schema auth to anon, authenticated, service_role;
     create table storage.objects(bucket_id text,name text);
@@ -46,10 +47,19 @@ try {
     create table certifications(id uuid primary key,trainer_profile_id uuid,trainer_id uuid,cert_name text,issuing_body text,
       expiration_date date,document_url text,verification_status text,verified_at timestamptz,revoked_at timestamptz,is_active boolean);
     create table professional_scope_reviews(trainer_profile_id uuid primary key,revision bigint,status text,regulated_claims boolean default false);
-    create view marketplace_website_professionals_v1 as
-      select p.id as professional_id,p.bio from trainer_profiles p join users u on u.id = p.user_id
+    create view website_profile_listing.marketplace_public_professionals_v3 as
+      select p.id as professional_id,p.public_slug as slug,
+        jsonb_build_object('bio',p.bio,'profile_photo_url',u.profile_photo_url,'location_city','Miami') as profile,
+        '{"country_code":"US","location_region":"FL","location_city":"Miami"}'::jsonb as international, '{}'::jsonb as trust
+      from trainer_profiles p join users u on u.id = p.user_id
       join professional_scope_reviews r on r.trainer_profile_id = p.id
       where p.profile_live and p.verification_status = 'verified' and r.status = 'approved' and u.is_active;
+    create function launch_profile_allowed(uuid) returns boolean language sql as $$ select true $$;
+    create view marketplace_website_professionals_v1 as
+      select p.*,launch_profile_allowed(p.professional_id) as consultation_scope_ready
+      from website_profile_listing.marketplace_public_professionals_v3 p;
+    grant select on website_profile_listing.marketplace_public_professionals_v3, marketplace_website_professionals_v1 to service_role;
+    create function marketplace_queue_publication(uuid) returns void language sql as $$ select $$;
     create function launch_category_allowed(uuid) returns boolean language sql as $$ select exists(select 1 from service_categories where id=$1) $$;
     create function category_specialties_valid(uuid,text,text[]) returns boolean language sql as $$ select $2='strength' $$;
     create function review_launch_scope(uuid,bigint,text,jsonb,text,text,text default null,text default null)
@@ -103,6 +113,7 @@ try {
   }
   await db.exec(await readFile(new URL("../../../supabase/migrations/202612090002_website_profile_revisions.sql", import.meta.url), "utf8"));
   await db.exec(await readFile(new URL("../../../supabase/migrations/202612090003_website_profile_scope_review_contract.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("../../../supabase/migrations/202612090004_website_profile_public_details.sql", import.meta.url), "utf8"));
   const routine = {
     status: "waitlist", availability: ["evenings"], min_cents: 8500, max_cents: null, basis: "session", contact: false, currency: "USD",
     services: [{ id: service, price_min_cents: 8500, price_max_cents: null, pricing_basis: "session", currency_code: "USD", contact_for_pricing: false }],
@@ -120,8 +131,13 @@ try {
   const request = async (version) => (await one("select marketplace_request_website_profile_review($1,$2) r", [version, proposal])).r;
   const decide = (id, status) => db.query("select marketplace_decide_website_profile_review($1,$2,$3,'Test Reviewer','Reviewed the exact submitted changes')",
     [id,status,checks]);
+  const readPublic = () => one("select profile->>'bio' as bio, profile->>'website_introduction' as intro, profile->>'profile_photo_url' as photo, profile->>'website_url' as url, international->>'location_city' as city from marketplace_website_professionals_v1");
+  const saveDetails = async (version, details) => (await one("select marketplace_save_website_profile_details($1,$2) r", [version, details])).r;
+  const photoPath = owner + "/profile_70000000-0000-4000-8000-000000000001.jpg";
+  await db.query("insert into storage.objects values ('profile-photos', $1)", [photoPath]);
   await as("authenticated", outsider);
   await assert.rejects(request(firstVersion), /website_profile_unavailable/);
+  await assert.rejects(saveDetails(firstVersion, { introduction: "Hello" }), /website_profile_unavailable/);
   await as("authenticated", owner);
   const original = await request(firstVersion);
   await assert.rejects(decide(original.id, "approved"), /permission denied/);
@@ -129,21 +145,39 @@ try {
   await assert.rejects(one("select marketplace_save_website_routine($1,$2)", [firstVersion, { ...routine, services: [{ ...routine.services[0], id: otherService }] }]), /invalid_routine_service/);
   const saved = (await one("select marketplace_save_website_routine($1,$2) r", [firstVersion, routine])).r;
   assert.notEqual(saved.updated_at, firstVersion);
+  await assert.rejects(saveDetails(saved.updated_at, { public_display_name: "A different name" }), /invalid_website_details/);
+  await assert.rejects(saveDetails(saved.updated_at, { introduction: "I am certified and my clients lose weight." }), /website_introduction_requires_review/);
+  await assert.rejects(saveDetails(saved.updated_at, { links: { website_url: "javascript:alert(1)", social_links: {} } }), /invalid_website_links/);
+  await assert.rejects(saveDetails(saved.updated_at, { photo_path: outsider + photoPath.slice(owner.length) }), /invalid_website_photo/);
+  await assert.rejects(saveDetails(saved.updated_at, { location: { country: "US", region: "TX", city: "Austin", service_area: "Downtown" } }), /website_location_requires_review/);
+  const details = await saveDetails(saved.updated_at, {
+    introduction: "I enjoy helping people feel at home in the gym.", photo_path: photoPath,
+    links: { website_url: "https://coach.example.invalid", social_links: { instagram: "https://www.instagram.com/example/" } },
+    location: { country: "US", region: "FL", city: "Coral Gables", service_area: "Downtown" },
+  });
+  assert.notEqual(details.updated_at, saved.updated_at);
+  await assert.rejects(saveDetails(saved.updated_at, { introduction: "Stale save" }), /changed in another session/);
+  assert.equal((await one("select marketplace_current_website_profile_details() data")).data.location.city, "Coral Gables");
   await as("postgres");
-  assert.equal((await one("select bio from marketplace_website_professionals_v1")).bio, "Original biography");
+  assert.deepEqual(await readPublic(), { bio: "Original biography", intro: "I enjoy helping people feel at home in the gym.",
+    photo: details.photo_url, url: "https://coach.example.invalid", city: "Coral Gables" });
+  assert.equal((await one("select profile->>'profile_photo_url' as photo from website_profile_listing.marketplace_public_professionals_v3")).photo, null);
   assert.equal((await one("select price_min_cents from trainer_service_offerings where id=$1", [service])).price_min_cents, 8500);
   assert.equal((await one("select count(*)::int n from certifications")).n, 0);
   await as("service_role");
   await decide(original.id, "rejected");
   await as("postgres");
-  assert.equal((await one("select bio from marketplace_website_professionals_v1")).bio, "Original biography");
+  assert.equal((await readPublic()).bio, "Original biography");
   await as("authenticated", owner);
-  const replacement = await request(saved.updated_at);
+  const replacement = await request(details.updated_at);
   await as("service_role");
   await decide(replacement.id, "approved");
   await assert.rejects(decide(replacement.id, "approved"), /website_review_changed/);
   await as("postgres");
-  assert.equal((await one("select bio from marketplace_website_professionals_v1")).bio, proposal.profile.bio);
+  const publicAfterReview = await readPublic();
+  assert.equal(publicAfterReview.bio, proposal.profile.bio);
+  assert.equal(publicAfterReview.city, "Coral Gables");
+  assert.equal(publicAfterReview.photo, details.photo_url);
   assert.deepEqual(await one("select name, price_min_cents from trainer_service_offerings where id=$1", [service]), {name:"Reviewed strength service",price_min_cents:8500});
   assert.equal((await one("select verification_status from certifications where id=$1",[credential])).verification_status, "pending");
   assert.equal((await one("select count(*)::int n from trainer_services")).n, 2);

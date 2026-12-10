@@ -1,7 +1,7 @@
 import type { ProfessionalSectionId } from "./professional-profile.ts";
 
 const sections: Record<string, ProfessionalSectionId> = {
-  name: "about", professionalTitle: "about", photo: "about", bio: "about", yearsExperience: "about",
+  name: "about", professionalTitle: "about", photo: "about", bio: "about", introduction: "about", yearsExperience: "about",
   publicHeadline: "fit", bestFitSummary: "fit", goals: "fit", experienceLevels: "fit",
   coachingStyle: "fit", serviceBoundaries: "fit", primaryCategory: "offer", specialties: "offer", services: "offer",
   serviceModes: "work", location: "work", acceptance: "work", availability: "work", consultationExpectations: "work",

@@ -160,6 +160,8 @@ try {
     experience_levels_served: ['beginner'],
     consultation_expectations: 'Discuss goals and training availability.',
     country_code: 'US',
+    location_state: 'FL',
+    location_city: 'Miami',
     client_acceptance_status: 'accepting',
     typical_availability: ['mornings'],
   };
@@ -167,18 +169,22 @@ try {
   const service = { id: '50000000-0000-4000-8000-000000000001', name: 'Strength coaching', service_mode: 'online', price_min_cents: 6500, is_active: true };
   const status = { marketplace_status: 'approved', is_publicly_listed: true, public_slug: profile.public_slug };
   const routineVersion = '2026-12-09T11:01:00Z';
+  const detailsVersion = '2026-12-09T11:02:00Z';
   let routine;
+  let details;
   let submitted;
   await context.route('**/*', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     if (url.pathname === '/auth/v1/user') return route.fulfill({ json: { ...user, user_metadata: { professional_signup_locale: 'en' } } });
+    if (url.pathname.startsWith('/storage/v1/object/profile-photos/') && request.method() === 'POST') return route.fulfill({ json: { Key: url.pathname } });
     if (url.pathname.startsWith('/rest/v1/')) {
       const fixtures = {
         users: [owner], trainer_profiles: [profile], marketplace_trainer_profile_status_v1: [status],
         provider_matching_profiles: [{ delivery_modes: ['online'] }], trainer_service_offerings: [service],
         'rpc/professional_category_snapshot': { revision: 'fixture', services: [category] },
         'rpc/marketplace_current_website_profile_review': null,
+        'rpc/marketplace_current_website_profile_details': { country: 'US', region: 'FL', introduction: null, location: null, links: null, photo_url: null },
       };
       return route.fulfill({ json: fixtures[url.pathname.slice('/rest/v1/'.length)] ?? [] });
     }
@@ -188,6 +194,10 @@ try {
       if (payload.action === 'routine') {
         routine = payload;
         return route.fulfill({ json: { propagation: 'current', record: { id: profile.id, updated_at: routineVersion } } });
+      }
+      if (payload.action === 'profile_details') {
+        details = payload;
+        return route.fulfill({ json: { propagation: 'current', record: { id: profile.id, updated_at: detailsVersion, photo_url: 'https://fixture.supabase.invalid/updated.png' } } });
       }
       submitted = payload;
       return route.fulfill({ json: { propagation: 'current', record: { id: '70000000-0000-4000-8000-000000000001', updated_at: routineVersion } } });
@@ -208,15 +218,45 @@ try {
   assert.equal(routine.routine.services[0].price_min_cents, service.price_min_cents);
   assert.equal(routine.profile, undefined);
   assert.equal(submitted, undefined);
+
+  await editor.locator('#profile-field-introduction textarea').fill('I enjoy helping people feel at home in the gym.');
+  await editor.locator('#profile-field-photo input').setInputFiles({
+    name: 'profile.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aFE8AAAAASUVORK5CYII=', 'base64'),
+  });
+  await editor.locator('article[aria-labelledby="work-heading"] .professional-section-toggle').click();
+  await editor.locator('#profile-city input').fill('Coral Gables');
+  await editor.locator('article[aria-labelledby="links-heading"] .professional-section-toggle').click();
+  await editor.locator('#profile-field-website input').fill('https://coach.example.invalid');
+  await editor.getByRole('button', { name: 'Save public details', exact: true }).click();
+  await editor.getByText('Public details saved.', { exact: true }).waitFor();
+  assert.equal(details.version, routineVersion);
+  assert.equal(details.details.location.city, 'Coral Gables');
+  assert.equal(details.details.links.website_url, 'https://coach.example.invalid');
+  assert.match(details.details.photo_path, /\/profile_.*\.png$/);
+  assert.equal(details.details.introduction, 'I enjoy helping people feel at home in the gym.');
+  assert.equal(details.profile, undefined);
+  assert.equal(submitted, undefined);
+  const previousDetails = details;
+  await editor.locator('#profile-region select').selectOption('TX');
+  await editor.locator('#profile-city input').fill('Austin');
+  await editor.getByRole('button', { name: 'Save public details', exact: true }).click();
+  await editor.getByText('Submit changes to your country or region for review.', { exact: true }).waitFor();
+  assert.equal(details, previousDetails);
+
   await editor.locator('#profile-field-terms input').check();
   await editor.getByRole('button', { name: 'Submit updates for review', exact: true }).click();
   await editor.getByText('Your changes are awaiting review. Your current profile stays live.', { exact: true }).waitFor();
   assert.equal(submitted.action, 'profile_review');
-  assert.equal(submitted.version, routineVersion);
+  assert.equal(submitted.version, detailsVersion);
+  assert.equal(submitted.profile.profile.location_state, 'TX');
+  assert.equal(submitted.profile.profile.location_city, 'Austin');
+  assert.equal(submitted.profile.profile.website_url, undefined);
+  assert.equal(submitted.profile.profile.bio, 'Updated synthetic biography for profile submission.');
   assert.equal(submitted.profile.submit, true);
   assert.deepEqual(submitted.profile.categories, [{ service_category_id: category.service_category_id, is_primary: true, primary_specialty: 'strength', secondary_specialties: [] }]);
   assert.equal(submitted.profile.services[0].id, service.id);
   assert.equal(await editor.locator('article[aria-labelledby="offer-heading"] .professional-section-toggle').getAttribute('aria-expanded'), 'false');
-  console.log(`${engine} approved profile: routine edits saved without review and material edits were queued with the approved profile still live.`);
+  console.log(`${engine} approved profile: routine details saved immediately and a region change and bio were queued for review.`);
   await context.close();
 } finally { await browser.close(); }

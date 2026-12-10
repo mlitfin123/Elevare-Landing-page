@@ -85,6 +85,8 @@ export type MarketplacePublicTrainerRow = {
   display_name: string;
   professional_title: string | null;
   bio: string | null;
+  website_introduction?: string | null;
+  website_service_area?: string | null;
   years_experience: number | null;
   location_city: string | null;
   location_state: string | null;
@@ -518,6 +520,7 @@ export function mapPublicMarketplaceRows(
         ?? humanizeMarketplaceValue(row.primary_specialty)
         ?? "Coach",
       bio: normalizeText(row.bio) ?? "",
+      websiteIntroduction: normalizeText(row.website_introduction),
       yearsExperience: normalizeNumber(row.years_experience),
       publicHeadline: normalizeText(row.public_headline),
       bestFitSummary: normalizeText(row.best_fit_summary),
@@ -539,7 +542,7 @@ export function mapPublicMarketplaceRows(
       state: normalizeText(international?.location_region) ?? normalizeText(row.location_state),
       postalCode: null,
       serviceRadiusMeters: normalizeNumber(international?.service_radius_meters),
-      serviceArea: buildServiceArea(row.available_locations, row.locations),
+      serviceArea: normalizeText(row.website_service_area) ?? buildServiceArea(row.available_locations, row.locations),
       remoteAvailable: serviceModes.includes("online") || serviceModes.includes("hybrid"),
       serviceModes,
       priceFrom: profilePriceFrom ?? (servicePrices.length > 0 ? Math.min(...servicePrices) : null),

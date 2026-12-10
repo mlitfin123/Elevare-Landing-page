@@ -406,6 +406,7 @@ async function ProfessionalProfilePage({ slug, locale = "en" }: { slug: string; 
         </div>
         <div className="marketplace-detail-grid">
           <article className="panel">
+            {professional.websiteIntroduction ? <p>{professional.websiteIntroduction}</p> : null}
             {yearsExperience ? <p><strong>{t("Experience")}:</strong> {yearsExperience}</p> : null}
             <p>{professional.bio}</p>
           </article>
