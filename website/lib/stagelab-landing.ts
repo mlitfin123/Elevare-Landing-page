@@ -30,10 +30,10 @@ export type StageLabLandingMessages = {
     eyebrow: string;
     title: string;
     body: string;
-    videoTitle: string;
-    videoBody: string;
     playLabel: string;
     iframeTitle: string;
+    watchOnYouTube: string;
+    walkthrough: { label: string; title: string; back: string };
     languageNote: string;
     openImage: string;
     images: Record<"physiqueReview" | "posingReview" | "weeklyRecommendation", {
@@ -83,7 +83,7 @@ export const stageLabLandingMessages: Record<Locale, StageLabLandingMessages> = 
       logoAlt: "StageLab Competition Prep app logo",
       navLabel: "StageLab page sections",
       reportLink: "View one-time website reports",
-      demoLink: "See StageLab in action",
+      demoLink: "Watch the 38-second trailer",
       mediaAlt: "StageLab peak-week day-by-day plan shown in the English app interface",
       mediaCaption: "Peak-week planning · screenshot in English",
     },
@@ -91,11 +91,15 @@ export const stageLabLandingMessages: Record<Locale, StageLabLandingMessages> = 
     demo: {
       eyebrow: "Real product screens",
       title: "See StageLab in action",
-      body: "These are current StageLab screens from a competition-prep workflow. The demo video and interface screenshots shown here are in English.",
-      videoTitle: "From check-in to weekly recommendation",
-      videoBody: "A 23-second walkthrough of StageLab reviewing a check-in, recommending a prep adjustment, and explaining the change.",
-      playLabel: "Play the StageLab weekly check-in demo",
-      iframeTitle: "StageLab weekly check-in demonstration",
+      body: "See how StageLab brings check-ins, posing feedback and peak week planning together.",
+      playLabel: "Play trailer · 0:38",
+      iframeTitle: "StageLab product trailer · 0:38",
+      watchOnYouTube: "Watch on YouTube",
+      walkthrough: {
+        label: "Watch full athlete walkthrough · 2:28",
+        title: "StageLab athlete walkthrough · 2:28",
+        back: "Back to trailer",
+      },
       languageNote: "English interface",
       openImage: "Open full screenshot",
       images: {
@@ -193,7 +197,7 @@ export const stageLabLandingMessages: Record<Locale, StageLabLandingMessages> = 
       logoAlt: "Logo de la app StageLab Competition Prep",
       navLabel: "Secciones de la página de StageLab",
       reportLink: "Ver informes de pago único en el sitio",
-      demoLink: "Ver StageLab en acción",
+      demoLink: "Ver el tráiler de 38 segundos",
       mediaAlt: "Plan diario de la semana pico de StageLab en la interfaz de la app en inglés",
       mediaCaption: "Planificación de la semana pico · captura en inglés",
     },
@@ -201,11 +205,15 @@ export const stageLabLandingMessages: Record<Locale, StageLabLandingMessages> = 
     demo: {
       eyebrow: "Pantallas reales del producto",
       title: "Ver StageLab en acción",
-      body: "Estas son pantallas actuales de StageLab dentro de un proceso de preparación para competir. El video y las capturas de la interfaz están en inglés.",
-      videoTitle: "Del check-in a la recomendación semanal",
-      videoBody: "Un recorrido de 23 segundos por la revisión de un check-in, la recomendación de un ajuste y la explicación del cambio.",
-      playLabel: "Reproducir la demostración del check-in semanal de StageLab",
-      iframeTitle: "Demostración del check-in semanal de StageLab",
+      body: "Descubre cómo StageLab reúne tus check-ins, los comentarios sobre tus poses y la planificación de la semana pico.",
+      playLabel: "Reproducir tráiler · 0:38",
+      iframeTitle: "Tráiler de StageLab · 0:38",
+      watchOnYouTube: "Ver en YouTube",
+      walkthrough: {
+        label: "Ver el recorrido completo para atletas · 2:28",
+        title: "Recorrido por StageLab para atletas · 2:28",
+        back: "Volver al tráiler",
+      },
       languageNote: "Interfaz en inglés",
       openImage: "Abrir captura completa",
       images: {
@@ -303,7 +311,7 @@ export const stageLabLandingMessages: Record<Locale, StageLabLandingMessages> = 
       logoAlt: "Logo do app StageLab Competition Prep",
       navLabel: "Seções da página do StageLab",
       reportLink: "Ver relatórios avulsos no site",
-      demoLink: "Ver o StageLab em ação",
+      demoLink: "Assistir ao trailer de 38 segundos",
       mediaAlt: "Plano diário da semana de pico do StageLab na interface do app em inglês",
       mediaCaption: "Planejamento da semana de pico · captura em inglês",
     },
@@ -311,11 +319,15 @@ export const stageLabLandingMessages: Record<Locale, StageLabLandingMessages> = 
     demo: {
       eyebrow: "Telas reais do produto",
       title: "Ver o StageLab em ação",
-      body: "Estas são telas atuais do StageLab em um fluxo de preparação para competições. O vídeo e as capturas da interface estão em inglês.",
-      videoTitle: "Do check-in à recomendação semanal",
-      videoBody: "Uma demonstração de 23 segundos da revisão de um check-in, da recomendação de um ajuste e da explicação da mudança.",
-      playLabel: "Reproduzir a demonstração do check-in semanal do StageLab",
-      iframeTitle: "Demonstração do check-in semanal do StageLab",
+      body: "Veja como o StageLab reúne seus check-ins, o feedback sobre suas poses e o planejamento da semana de pico.",
+      playLabel: "Assistir ao trailer · 0:38",
+      iframeTitle: "Trailer do StageLab · 0:38",
+      watchOnYouTube: "Assistir no YouTube",
+      walkthrough: {
+        label: "Ver o passo a passo completo para atletas · 2:28",
+        title: "StageLab passo a passo para atletas · 2:28",
+        back: "Voltar ao trailer",
+      },
       languageNote: "Interface em inglês",
       openImage: "Abrir captura completa",
       images: {

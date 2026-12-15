@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { LanguageSelector } from "@/components/localization/LanguageSelector";
 import { StageLabStartActions, StageLabStartImage } from "@/components/stagelab/StageLabStartActions";
-import { StageLabStartVideo } from "@/components/stagelab/StageLabStartVideo";
+import { StageLabVideo } from "@/components/stagelab/StageLabVideo";
 import { localizePathname, type Locale } from "@/lib/i18n/config";
 import { productConfig, siteConfig } from "@/lib/site";
 import { stageLabStartMessages } from "@/lib/stagelab-start";
@@ -62,9 +62,14 @@ export function StageLabStartPage({ locale }: { locale: Locale }) {
               <h2 id="stagelab-start-video-title">{copy.videoHeading}</h2>
               <p>{copy.videoDescription}</p>
               <p className="stagelab-start-video-note">{copy.videoNote}</p>
-              <a href="https://www.youtube.com/shorts/uSHrNGqia-M" target="_blank" rel="noopener noreferrer">{copy.watchOnYouTube}</a>
             </div>
-            <StageLabStartVideo locale={locale} playLabel={copy.playVideo} videoTitle={copy.videoTitle} />
+            <StageLabVideo
+              locale={locale}
+              pageId="stagelab_start"
+              playLabel={copy.playVideo}
+              trailerTitle={copy.videoTitle}
+              watchLabel={copy.watchOnYouTube}
+            />
           </section>
 
           <section className="stagelab-start-examples" aria-labelledby="stagelab-start-examples-title">

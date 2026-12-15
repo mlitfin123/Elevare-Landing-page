@@ -54,11 +54,32 @@ export const STAGELAB_LANDING_MEDIA = {
     width: 591,
     height: 1280,
   },
-  demoVideo: {
-    enabled: true,
-    youtubeId: "uSHrNGqia-M",
-    poster: "/stagelab/weekly-check-in-video-poster.webp",
-    posterWidth: 405,
-    posterHeight: 720,
-  },
 } as const;
+
+export type StageLabVideoAsset = { youtubeId: string; poster: string };
+type Trailers = { wide: StageLabVideoAsset; portrait?: StageLabVideoAsset };
+
+export const STAGELAB_PORTRAIT_QUERY = "(max-width: 720px) and (orientation: portrait)";
+export const STAGELAB_TRAILERS: Trailers = {
+  wide: {
+    youtubeId: "38bwerNm0uQ",
+    poster: "/stagelab/videos/StageLab-Product-Trailer-Poster.jpg",
+  },
+  portrait: {
+    youtubeId: "powtK_amZ_o",
+    poster: "/stagelab/videos/StageLab-Product-Trailer-Mobile-Poster.jpg",
+  },
+};
+
+export const STAGELAB_WALKTHROUGH: StageLabVideoAsset = {
+  youtubeId: "vrGG4tVSl6E",
+  poster: "/stagelab/videos/StageLab-Walkthrough-Poster.jpg",
+};
+
+export function selectStageLabTrailer(portrait: boolean, trailers = STAGELAB_TRAILERS) {
+  return portrait && trailers.portrait?.youtubeId ? trailers.portrait : trailers.wide;
+}
+
+export function stageLabWatchUrl(video: StageLabVideoAsset) {
+  return `https://www.youtube.com/watch?v=${video.youtubeId}`;
+}

@@ -11,6 +11,7 @@ import {
   stageLabStartSwitchSearch,
 } from "../lib/stagelab-start.ts";
 import { stageLabCoachStartMessages } from "../lib/stagelab-coach-start.ts";
+import { stageLabLandingMessages } from "../lib/stagelab-landing.ts";
 
 const projectRoot = path.resolve(import.meta.dirname, "..");
 const read = (...segments: string[]) => fs.readFileSync(path.join(projectRoot, ...segments), "utf8");
@@ -93,7 +94,8 @@ test("both stores use the configured StageLab destinations, never website checko
   assert.doesNotMatch(page, /quick-analysis|checkout|stripe/i);
   assert.match(page, /physiqueImage/);
   assert.match(page, /weeklyImage/);
-  assert.match(page, /<StageLabStartVideo/);
+  assert.match(page, /actions\("hero"\)[\s\S]*?<StageLabVideo[\s\S]*?pageId="stagelab_start"[\s\S]*?actions\("footer"\)/);
+  assert.doesNotMatch(page, /walkthrough|youtube\.com\/shorts/i);
 });
 
 test("campaign data only accepts constrained fields and locale switching drops obsolete offer", () => {
@@ -129,6 +131,12 @@ test("all supported locales have the combined offer, translated examples, and di
     assert.ok(messages.physiqueLabel && messages.posingLabel && messages.weeklyLabel);
     assert.ok(messages.videoHeading && messages.videoDescription && messages.videoNote);
     assert.ok(messages.playVideo && messages.videoTitle && messages.watchOnYouTube);
+    assert.match(messages.videoNote, /38/);
+    const { demo } = stageLabLandingMessages[locale];
+    assert.equal(messages.playVideo, demo.playLabel);
+    assert.equal(messages.videoTitle, demo.iframeTitle);
+    assert.equal(messages.videoDescription, demo.body);
+    assert.equal(messages.watchOnYouTube, demo.watchOnYouTube);
     assert.ok(messages.disclaimer && messages.closingTerms);
   }
   assert.match(stageLabStartMessages["es-419"].physiqueLabel, /inglés/);
@@ -136,7 +144,7 @@ test("all supported locales have the combined offer, translated examples, and di
   assert.equal(stageLabStartMessages.en.disclaimer, "AI feedback can be inaccurate. No one-to-one coaching included.");
 });
 
-test("real screenshots and the weekly check-in video are used", () => {
+test("real screenshots and the click-to-play StageLab trailer are used", () => {
   const page = read("components", "stagelab", "StageLabStartPage.tsx");
   for (const image of [
     "mens-physique-classic-physique-prep-4-weeks-out/recommendation-visual.png",
@@ -145,10 +153,11 @@ test("real screenshots and the weekly check-in video are used", () => {
     assert.ok(fs.existsSync(path.join(projectRoot, "public", "blog-posts", image)));
   }
   assert.ok(fs.existsSync(path.join(projectRoot, "public", "stagelab", "posing-analysis-example.jpg")));
-  assert.ok(fs.existsSync(path.join(projectRoot, "public", "stagelab", "weekly-check-in-video-poster.webp")));
+  assert.equal(stageLabStartMessages.en.videoNote, "38-second trailer · video in English");
   assert.equal((page.match(/<StageLabStartImage/g) ?? []).length, 3);
-  const video = read("components", "stagelab", "StageLabStartVideo.tsx");
-  assert.match(video, /videoId = "uSHrNGqia-M"/);
+  const video = read("components", "stagelab", "StageLabVideo.tsx");
+  assert.match(video, /<picture>[\s\S]*?STAGELAB_PORTRAIT_QUERY/);
+  assert.match(video, /stageLabWatchUrl\(playing \?\? wide\)/);
   assert.match(video, /youtube-nocookie\.com\/embed/);
   assert.match(video, /playing \? \(/);
   assert.match(video, /stagelab_start_video_play_clicked/);

@@ -4,10 +4,10 @@ import { StructuredData } from "@/components/StructuredData";
 import { TrackedLink } from "@/components/TrackedLink";
 import { StageAnalysisProducts } from "@/components/stage-analysis/StageAnalysisProducts";
 import { StageLabMethodology } from "@/components/stage-analysis/StageLabMethodology";
-import { StageLabLandingVideo } from "@/components/stagelab/StageLabLandingVideo";
+import { StageLabVideo } from "@/components/stagelab/StageLabVideo";
 import { localizePathname, type Locale } from "@/lib/i18n/config";
 import { getStageLabLandingMessages, STAGELAB_LANDING_FEATURES } from "@/lib/stagelab-landing";
-import { STAGELAB_LANDING_MEDIA, type StageLabLandingImage } from "@/lib/stagelab-landing-media";
+import { STAGELAB_LANDING_MEDIA, STAGELAB_WALKTHROUGH, type StageLabLandingImage } from "@/lib/stagelab-landing-media";
 import { absoluteUrl, productConfig } from "@/lib/site";
 
 function buildStageLabStructuredData(locale: Locale) {
@@ -122,15 +122,13 @@ export function StageLabLandingPage({ locale = "en" }: { locale?: Locale }) {
             >
               {copy.hero.reportLink}
             </TrackedLink>
-            {STAGELAB_LANDING_MEDIA.demoVideo.enabled ? (
-              <TrackedLink
-                href="#stagelab-demo"
-                eventName="cta_click"
-                eventParams={{ cta_name: copy.hero.demoLink, cta_context: "stagelab_hero_demo", product: "StageLab" }}
-              >
-                {copy.hero.demoLink}
-              </TrackedLink>
-            ) : null}
+            <TrackedLink
+              href="#stagelab-demo"
+              eventName="cta_click"
+              eventParams={{ cta_name: copy.hero.demoLink, cta_context: "stagelab_hero_demo", product: "StageLab" }}
+            >
+              {copy.hero.demoLink}
+            </TrackedLink>
           </nav>
         </div>
 
@@ -147,22 +145,20 @@ export function StageLabLandingPage({ locale = "en" }: { locale?: Locale }) {
       <section className="section stagelab-product-demo" id="stagelab-demo" aria-labelledby="stagelab-demo-title">
         <div className="section-heading">
           <div>
-            <div className="eyebrow">{copy.demo.eyebrow}</div>
+            <div className="eyebrow">{copy.demo.eyebrow}<span>{copy.demo.languageNote}</span></div>
             <h2 id="stagelab-demo-title">{copy.demo.title}</h2>
             <p>{copy.demo.body}</p>
           </div>
         </div>
         <div className="stagelab-demo-layout">
-          {STAGELAB_LANDING_MEDIA.demoVideo.enabled ? (
-            <article className="panel stagelab-demo-video-card">
-              <div>
-                <span className="stat-label">{copy.demo.languageNote}</span>
-                <h3>{copy.demo.videoTitle}</h3>
-                <p>{copy.demo.videoBody}</p>
-              </div>
-              <StageLabLandingVideo locale={locale} playLabel={copy.demo.playLabel} iframeTitle={copy.demo.iframeTitle} />
-            </article>
-          ) : null}
+          <StageLabVideo
+            locale={locale}
+            pageId="stagelab_product"
+            playLabel={copy.demo.playLabel}
+            trailerTitle={copy.demo.iframeTitle}
+            watchLabel={copy.demo.watchOnYouTube}
+            walkthrough={{ ...copy.demo.walkthrough, video: STAGELAB_WALKTHROUGH }}
+          />
           <div className="stagelab-demo-screens">
             {demoMedia.map((key) => {
               const item = copy.demo.images[key];

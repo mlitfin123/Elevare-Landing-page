@@ -3,7 +3,10 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { stageLabLandingMessages, STAGELAB_LANDING_FEATURES } from "../lib/stagelab-landing.ts";
-import { STAGELAB_LANDING_MEDIA } from "../lib/stagelab-landing-media.ts";
+import {
+  selectStageLabTrailer, stageLabWatchUrl, STAGELAB_LANDING_MEDIA, STAGELAB_PORTRAIT_QUERY,
+  STAGELAB_TRAILERS, STAGELAB_WALKTHROUGH,
+} from "../lib/stagelab-landing-media.ts";
 
 const projectRoot = process.cwd();
 const read = (...segments: string[]) => fs.readFileSync(path.join(projectRoot, ...segments), "utf8");
@@ -41,7 +44,38 @@ test("enabled StageLab media is genuine local media", () => {
     assert.equal(fs.existsSync(path.join(projectRoot, "public", media.src.slice(1))), true, media.src);
     assert.ok(media.width > 0 && media.height > 0);
   }
-  assert.equal(fs.existsSync(path.join(projectRoot, "public", STAGELAB_LANDING_MEDIA.demoVideo.poster.slice(1))), true);
+});
+
+test("the selected video, local poster and fallback watch URL agree", () => {
+  assert.equal(STAGELAB_PORTRAIT_QUERY, "(max-width: 720px) and (orientation: portrait)");
+  for (const [video, id, name] of [
+    [selectStageLabTrailer(false), "38bwerNm0uQ", "Product-Trailer"],
+    [selectStageLabTrailer(true), "powtK_amZ_o", "Product-Trailer-Mobile"],
+    [STAGELAB_WALKTHROUGH, "vrGG4tVSl6E", "Walkthrough"],
+  ] as const) {
+    assert.equal(video.youtubeId, id);
+    assert.equal(stageLabWatchUrl(video), `https://www.youtube.com/watch?v=${id}`);
+    assert.equal(video.poster, `/stagelab/videos/StageLab-${name}-Poster.jpg`);
+    assert.ok(fs.existsSync(path.join(projectRoot, "public", video.poster)));
+  }
+  const { wide } = STAGELAB_TRAILERS;
+  assert.equal(selectStageLabTrailer(true, { wide }), wide);
+  assert.equal(selectStageLabTrailer(true, { wide, portrait: { youtubeId: "", poster: "unused" } }), wide);
+});
+
+test("the tracked hero jump and the in-player walkthrough are localized", () => {
+  const { hero, demo } = stageLabLandingMessages.en;
+  assert.equal(hero.demoLink, "Watch the 38-second trailer");
+  assert.equal(demo.title, "See StageLab in action");
+  assert.equal(demo.playLabel, "Play trailer · 0:38");
+  assert.equal(demo.walkthrough.label, "Watch full athlete walkthrough · 2:28");
+  assert.equal(demo.walkthrough.back, "Back to trailer");
+  for (const copy of Object.values(stageLabLandingMessages)) {
+    assert.match(copy.hero.demoLink, /38/);
+    assert.match(copy.demo.playLabel, /0:38/);
+    assert.match(copy.demo.walkthrough.label, /2:28/);
+    assert.match(copy.demo.walkthrough.title, /2:28/);
+  }
 });
 
 test("StageLab page keeps store analytics, standalone reports, real demo, and coach routing", () => {
@@ -53,7 +87,12 @@ test("StageLab page keeps store analytics, standalone reports, real demo, and co
   assert.match(page, /ProductCtaButtons product="StageLab" context="stagelab_final"/);
   assert.match(page, /StageAnalysisProducts locale=\{locale\} source="stagelab" presentation="standalone-reports"/);
   assert.match(page, /localizePathname\("\/stagelab\/coaches\/start\/", locale\)/);
-  assert.match(page, /StageLabLandingVideo/);
+  assert.match(page, /href="#stagelab-demo"[\s\S]*?cta_context: "stagelab_hero_demo"/);
+  assert.match(page, /<StageLabVideo[\s\S]*?pageId="stagelab_product"[\s\S]*?STAGELAB_WALKTHROUGH/);
+  const player = read("components", "stagelab", "StageLabVideo.tsx");
+  assert.equal(player.match(/<iframe/g)?.length, 1);
+  assert.match(player, /stagelab_demo_video_play/);
+  assert.match(player, /video_id: video.youtubeId/);
   assert.match(page, /StageLabMethodology locale=\{locale\} collapsed/);
   assert.match(localizedPage, /product === "stagelab"\) return <StageLabLandingPage locale=\{locale\}/);
   assert.match(englishRoute, /StageLabLandingPage locale="en"/);
