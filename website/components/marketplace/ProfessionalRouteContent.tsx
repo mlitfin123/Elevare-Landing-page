@@ -232,6 +232,16 @@ async function ProfessionalProfilePage({ slug, locale = "en" }: { slug: string; 
             <span>{profileLocation}</span>
             {showServiceModes ? <span>{serviceModeSummary}</span> : null}
             <span>{clientStatusLabel}</span>
+            <strong>{priceSummary ?? t("Contact for pricing")}</strong>
+          </div>
+
+          {professional.consultationsHeld ? (
+            <p className="form-note">{t("Consultations unavailable")}</p>
+          ) : (
+            <InquiryForm key={professional.id} professional={professional} />
+          )}
+          <div className="button-row">
+            <ProfessionalSaveButton professionalId={professional.id} />
           </div>
 
           <div className="hero-proof professional-summary-grid">
@@ -247,14 +257,6 @@ async function ProfessionalProfilePage({ slug, locale = "en" }: { slug: string; 
               <span className="proof-label">{t("Services")}</span>
               <div className="proof-value">{serviceModeSummary}</div>
             </article>
-            <article className="proof-card professional-price-summary">
-              <span className="proof-label">{t("Pricing")}</span>
-              <div className="proof-value">{priceSummary ?? t("Contact for pricing")}</div>
-            </article>
-          </div>
-
-          <div className="button-row">
-            <ProfessionalSaveButton professionalId={professional.id} />
           </div>
         </div>
       </section>
@@ -529,13 +531,15 @@ async function ProfessionalProfilePage({ slug, locale = "en" }: { slug: string; 
           </article>
 
           <article className="panel">
-            {professional.consultationsHeld ? <h2 className="panel-title">{t("Consultations unavailable")}</h2> : <>
+            {professional.consultationsHeld || professional.clientAcceptanceStatus === "not_accepting" ? <h2 className="panel-title">{t("Consultations unavailable")}</h2> : <>
               <span className="stat-label">{t("Request consultation")}</span>
               <h2 className="panel-title">{t("Start the conversation with context.")}</h2>
               <p>
                 {t("Send a short request with your goal, preferred service mode, and any helpful background. The professional can review it inside their Elevare account.")}
               </p>
-              <InquiryForm professional={professional} />
+              <a className="button button-primary" href="#consultation">
+                {t(professional.clientAcceptanceStatus === "waitlist" ? "Join consultation waitlist" : "Request consultation")}
+              </a>
             </>}
             <ReportProfileForm professional={professional} />
             <div className="form-note">

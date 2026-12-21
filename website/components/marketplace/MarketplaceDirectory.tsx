@@ -759,7 +759,7 @@ function MarketplaceDirectoryState({
                   ? t(allExactResultsAccepting ? "Available professionals" : "Published professionals")
                   : remainingExactResults > 0
                     ? `${t("Showing")} ${visibleExactResults.length.toLocaleString(locale)} ${t("of")} ${exactResults.length.toLocaleString(locale)} ${t("profiles")}`
-                    : `${exactResults.length.toLocaleString(locale)} ${t("profiles")}`}
+                    : `${exactResults.length.toLocaleString(locale)} ${t(exactResults.length === 1 ? "profile" : "profiles")}`}
               </strong>
               <span>
                 {remainingExactResults > 0

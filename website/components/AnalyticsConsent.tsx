@@ -76,10 +76,9 @@ export function AnalyticsConsent() {
               {consentMessages.body}{" "}
               <a href={localizePathname("/privacy-policy/", locale)} hrefLang={locale}>{messages.footer.privacyPolicyEnglish}</a>.
             </p>
-            <p>{browserPrivacySignal ? consentMessages.profileStatisticsSignal : consentMessages.profileStatisticsNotice}</p>
             <details className="profile-statistics-choice">
-              <summary>{consentMessages.profileStatisticsLabel}</summary>
-              <p>{browserPrivacySignal ? consentMessages.profileStatisticsSignal : consentMessages.profileStatisticsBody}</p>
+              <summary>{browserPrivacySignal ? consentMessages.profileStatisticsSignal : consentMessages.profileStatisticsLabel}</summary>
+              <p>{consentMessages.profileStatisticsBody}</p>
               <div className="button-row">
                 <button type="button" className="button button-secondary" disabled={browserPrivacySignal} aria-pressed={profileStatisticsChoice === "accepted"}
                   onClick={() => { storeProfileViewChoice("accepted"); setProfileStatisticsChoice(readProfileViewChoice()); }}>{consentMessages.profileStatisticsAllow}</button>
@@ -89,8 +88,8 @@ export function AnalyticsConsent() {
             </details>
           </div>
           <div className="analytics-consent-actions">
-            <button type="button" className="button button-primary" onClick={() => saveChoice("accepted")}>{consentMessages.accept}</button>
-            <button type="button" className="button button-secondary" onClick={() => saveChoice("declined")}>{consentMessages.decline}</button>
+            <button type="button" className="button button-secondary" aria-label={consentMessages.accept} onClick={() => saveChoice("accepted")}>{consentMessages.acceptShort}</button>
+            <button type="button" className="button button-secondary" aria-label={consentMessages.decline} onClick={() => saveChoice("declined")}>{consentMessages.declineShort}</button>
           </div>
         </aside>
       ) : (

@@ -69,7 +69,7 @@ const copy: Record<Locale, CopySet> = {
       control: {
         eyebrow: "Logbook",
         title: "Tracking this meal?",
-        description: "Add it to today’s nutrition in Logbook and keep your calories and macros in one place.",
+        description: "Track meals and macros with Logbook.",
         action: "Track this in Logbook",
         supportingText: "Free nutrition, workout, and progress tracking.",
         presentation: "card",
@@ -126,7 +126,7 @@ const copy: Record<Locale, CopySet> = {
       alternate: { eyebrow: "Logbook", title: "Ten este entrenamiento contigo", description: "Usa Logbook para registrar la sesión y comparar tu rendimiento la próxima vez que entrenes.", action: "Llevar este entrenamiento a Logbook", supportingText: "Seguimiento gratis de entrenamientos, nutrición y progreso.", presentation: "card" },
     },
     restaurant: {
-      control: { eyebrow: "Logbook", title: "¿Vas a registrar esta comida?", description: "Agrégala a la nutrición de hoy en Logbook y mantén tus calorías y macros en un solo lugar.", action: "Registrar esto en Logbook", supportingText: "Seguimiento gratis de nutrición, entrenamientos y progreso.", presentation: "card" },
+      control: { eyebrow: "Logbook", title: "¿Vas a registrar esta comida?", description: "Registra tus comidas y macros con Logbook.", action: "Registrar esto en Logbook", supportingText: "Seguimiento gratis de nutrición, entrenamientos y progreso.", presentation: "card" },
       alternate: { eyebrow: "Logbook", title: "Mantén junta la nutrición de hoy", description: "Usa Logbook para registrar comidas, calorías y macros junto con tus entrenamientos.", action: "Registrar esta comida", supportingText: "Seguimiento gratis de nutrición, entrenamientos y progreso.", presentation: "card" },
     },
     exercise: {
@@ -144,7 +144,7 @@ const copy: Record<Locale, CopySet> = {
       alternate: { eyebrow: "Logbook", title: "Tenha este treino com você", description: "Use o Logbook para registrar a sessão e comparar seu desempenho no próximo treino.", action: "Levar este treino para o Logbook", supportingText: "Acompanhamento gratuito de treinos, nutrição e progresso.", presentation: "card" },
     },
     restaurant: {
-      control: { eyebrow: "Logbook", title: "Vai registrar esta refeição?", description: "Adicione-a à nutrição de hoje no Logbook e mantenha calorias e macros em um só lugar.", action: "Registrar no Logbook", supportingText: "Acompanhamento gratuito de nutrição, treinos e progresso.", presentation: "card" },
+      control: { eyebrow: "Logbook", title: "Vai registrar esta refeição?", description: "Registre refeições e macros com o Logbook.", action: "Registrar no Logbook", supportingText: "Acompanhamento gratuito de nutrição, treinos e progresso.", presentation: "card" },
       alternate: { eyebrow: "Logbook", title: "Mantenha a nutrição de hoje reunida", description: "Use o Logbook para registrar refeições, calorias e macros junto com seus treinos.", action: "Registrar esta refeição", supportingText: "Acompanhamento gratuito de nutrição, treinos e progresso.", presentation: "card" },
     },
     exercise: {

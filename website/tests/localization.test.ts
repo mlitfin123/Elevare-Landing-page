@@ -3,6 +3,10 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { getSafeAuthRedirect } from "../lib/auth-redirect.ts";
+import { getCatalogMessages } from "../lib/i18n/catalog-messages.ts";
+import { exerciseNames } from "../lib/i18n/exercise-names.ts";
+import spanishGuides from "../locales/es-419/exercise-guides.ts";
+import portugueseGuides from "../locales/pt-BR/exercise-guides.ts";
 import {
   areLocalizedRoutesEnabled,
   getLocalizedRouteParams,
@@ -212,8 +216,8 @@ test("workout generator localizes presentation while preserving canonical recomm
 });
 
 test("database catalog content is localized at presentation while canonical identity and brands are preserved", () => {
-  assert.equal(localizeExerciseName("Dumbbell Bench Press", "es-419"), "con mancuernas press de banca");
-  assert.equal(localizeExerciseName("Dumbbell Bench Press", "pt-BR"), "com halteres supino");
+  assert.equal(localizeExerciseName("Dumbbell Bench Press", "es-419"), "Press de banca con mancuernas");
+  assert.equal(localizeExerciseName("Dumbbell Bench Press", "pt-BR"), "Supino reto com halteres");
   assert.equal(localizeExerciseText("Unreviewed coaching instruction.", "es-419"), "Unreviewed coaching instruction.");
 
   const product = {
@@ -267,7 +271,31 @@ test("translation helpers interpolate, pluralize, and fall back without exposing
   assert.equal(pluralize("pt-BR", 2, { one: "{count} perfil", other: "{count} perfis" }), "2 perfis");
 });
 
+test("each catalog exercise has a translated title, labels and steps when supplied", () => {
+  const seed = JSON.parse(fs.readFileSync(path.resolve(projectRoot, "../supabase/seed/training_bootstrap.json"), "utf8"));
+  for (const [locale, guides] of [["es-419", spanishGuides], ["pt-BR", portugueseGuides]] as const) {
+    const labels = getCatalogMessages(locale).exercise.labels;
+    for (const exercise of seed.exercises) {
+      const { name, slug, instructions, movementPattern, exerciseType, difficulty, equipment } = exercise;
+      const context = `${locale} / ${slug}`;
+      const title = exerciseNames[name]?.[locale === "es-419" ? 0 : 1];
+      assert.ok(title?.trim(), context);
+      assert.equal(localizeExerciseName(name, locale), title, context);
+      assert.ok(labels.movementPatterns[movementPattern], context);
+      assert.ok(labels.exerciseTypes[exerciseType], context);
+      assert.ok(labels.difficulty[difficulty], context);
+      for (const item of equipment) assert.ok(labels.equipment[item], context);
+      if (!instructions.length) continue;
+      const steps = guides[slug];
+      assert.ok(steps && steps.length >= 3, context);
+      assert.ok(steps.every((step) => step.trim() && !instructions.includes(step)), context);
+    }
+  }
+});
+
 test("authentication redirects accept only same-origin root-relative destinations", () => {
+  const consultation = "/es/professionals/example/#request-consultation";
+  assert.equal(getSafeAuthRedirect(consultation), consultation);
   assert.equal(getSafeAuthRedirect("/es/logbook/"), "/es/logbook/");
   assert.equal(getSafeAuthRedirect("//evil.example/path"), "/account/");
   assert.equal(getSafeAuthRedirect("https://evil.example/path"), "/account/");

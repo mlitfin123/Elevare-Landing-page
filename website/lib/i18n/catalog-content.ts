@@ -2,6 +2,7 @@ import type { Locale } from "./config.ts";
 import { getCatalogMessages } from "./catalog-messages.ts";
 import type { NutritionProduct } from "../nutrition-data.ts";
 import type { ExerciseRecord } from "../training-data.ts";
+import { exerciseNames } from "./exercise-names.ts";
 
 type PhraseMap = Record<string, string>;
 
@@ -212,6 +213,8 @@ function replacePhrases(value: string, phrases: PhraseMap) {
 
 export function localizeExerciseName(name: string, locale: Locale) {
   if (locale === "en") return name;
+  const translation = exerciseNames[name];
+  if (translation) return translation[locale === "es-419" ? 0 : 1];
   return replacePhrases(name, exerciseNamePhrases[locale]);
 }
 

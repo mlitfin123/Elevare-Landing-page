@@ -91,7 +91,7 @@ export default async function RestaurantNutritionPage({ params }: RestaurantNutr
     <div className="container">
       <StructuredData data={buildNutritionItemListSchema({ items: schemaItems, pageUrl })} />
 
-      <section className="hero">
+      <section className="hero menu-hero">
         <div className="eyebrow">Restaurant nutrition</div>
         <h1>{restaurantData.summary.name} nutrition facts.</h1>
         <p className="page-intro">
@@ -119,27 +119,11 @@ export default async function RestaurantNutritionPage({ params }: RestaurantNutr
               destination_page: "under_500_calories",
             }}
           >
-            See items under 500 calories
+            See items with 500 calories or less
           </TrackedLink>
         </div>
 
-        <div className="hero-proof">
-          <article className="proof-card">
-            <span className="proof-label">Menu items</span>
-            <div className="proof-value">{restaurantData.summary.itemCount}</div>
-            <p className="proof-copy">Public items currently available in this restaurant nutrition guide.</p>
-          </article>
-          <article className="proof-card">
-            <span className="proof-label">Categories</span>
-            <div className="proof-value">{restaurantData.summary.categoryCount}</div>
-            <p className="proof-copy">Use category filters to narrow the menu down faster.</p>
-          </article>
-          <article className="proof-card">
-            <span className="proof-label">Macros</span>
-            <div className="proof-value">Calories, protein, carbs, fat</div>
-            <p className="proof-copy">Sort by the macro view that best matches your goal.</p>
-          </article>
-        </div>
+        <p className="menu-stats">{restaurantData.summary.itemCount} menu items · {restaurantData.summary.categoryCount} categories</p>
       </section>
 
       <Suspense fallback={<NutritionExplorerFallback />}>
@@ -148,7 +132,7 @@ export default async function RestaurantNutritionPage({ params }: RestaurantNutr
 
       <RelatedNutritionLinks
         title={`More ${restaurantData.summary.name} nutrition views`}
-        description="Jump into curated views for higher protein, lower calorie, lower carb, and under-500-calorie options."
+        description="Jump into curated views for higher protein, lower calorie, lower carb, and options with up to 500 calories."
         links={restaurantViewLinks}
         sourcePage={`restaurant_${restaurantData.summary.slug}_views`}
       />

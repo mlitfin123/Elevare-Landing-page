@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { trackEvent } from "@/lib/analytics";
 import {
@@ -32,7 +32,8 @@ export function InquiryForm({ professional }: InquiryFormProps) {
   const router = useRouter();
   const locale = localeFromPathname(pathname);
   const t = (value: string) => marketplaceText(locale, value);
-  const { user, isConfigured } = useSupabaseSession();
+  const { user, isConfigured, isLoading } = useSupabaseSession();
+  const signInPath = `/sign-in/?redirect=${encodeURIComponent(`${pathname}#request-consultation`)}`;
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [clientFirstName, setClientFirstName] = useState("");
@@ -78,7 +79,7 @@ export function InquiryForm({ professional }: InquiryFormProps) {
     }
 
     if (!user) {
-      router.push(`/sign-in/?redirect=${encodeURIComponent(pathname)}`);
+      router.push(signInPath);
       return;
     }
 
@@ -129,11 +130,26 @@ export function InquiryForm({ professional }: InquiryFormProps) {
     }
   }
 
+  // Return to this profile's form after sign-in. Only the submit button sends a request.
+  const resumeRequest = useEffectEvent(() => {
+    if (isOpen || window.location.hash !== "#request-consultation") return;
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    void handleStart();
+    document.getElementById("consultation")?.focus();
+  });
+
+  useEffect(() => {
+    if (!user || !isConfigured || !canRequest || isLoading || window.location.hash !== "#request-consultation") return;
+    // Let the router finish restoring the page before moving focus to the form.
+    const frame = window.requestAnimationFrame(() => resumeRequest());
+    return () => window.cancelAnimationFrame(frame);
+  }, [user, isConfigured, canRequest, isLoading]);
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!user) {
-      router.push(`/sign-in/?redirect=${encodeURIComponent(pathname)}`);
+      router.push(signInPath);
       return;
     }
 
@@ -254,13 +270,21 @@ export function InquiryForm({ professional }: InquiryFormProps) {
 
   return (
     <div className="marketplace-action-stack">
-      <button type="button" className="button button-primary" onClick={handleStart} disabled={!canRequest}>
-        {t(professional.clientAcceptanceStatus === "waitlist" ? "Join consultation waitlist" : canRequest ? "Request consultation" : "Consultations unavailable")}
+      <button
+        id="consultation"
+        type="button"
+        className="button button-primary"
+        onClick={() => isOpen ? setIsOpen(false) : void handleStart()}
+        aria-expanded={isOpen}
+        disabled={!canRequest || isLoading || isSubmitting}
+      >
+        {isOpen ? t("Close form") : t(professional.clientAcceptanceStatus === "waitlist" ? "Join consultation waitlist" : canRequest ? "Request consultation" : "Consultations unavailable")}
       </button>
 
       {isOpen ? (
         <form className="marketplace-inline-form" onSubmit={handleSubmit}>
           {isLoadingPreferences ? <div className="form-note">{t("Loading your saved preferences...")}</div> : null}
+          <p className="form-note">{t("Send a short request with your goal, preferred service mode, and any helpful background. The professional can review it inside their Elevare account.")}</p>
           <div className="field-grid">
             <label className="field">
               <span className="field-label">{t("First name")}</span>

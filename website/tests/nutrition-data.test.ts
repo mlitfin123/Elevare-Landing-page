@@ -8,6 +8,7 @@ import {
   getNutritionTags,
   getProteinPerCalorie,
   isSupplementalNutritionItem,
+  nutritionVariantConfig,
   isNutritionVariant,
   searchNutritionItems,
   searchRestaurants,
@@ -172,6 +173,15 @@ test("variant filtering and sorting return the expected menu items", () => {
     sortNutritionItems(sampleItems, "highest-protein-per-calorie")[0]?.productName,
     "Chicken Salad",
   );
+});
+
+test("low calorie ranks all known values while the 500 calorie view includes the boundary", () => {
+  const items = [501, 500, 250, null].map((calories) => ({ ...sampleItems[0], calories }));
+  const caloriesFor = (variant: "low-calorie" | "under-500-calories") =>
+    sortNutritionItems(applyNutritionVariant(items, variant), nutritionVariantConfig[variant].defaultSort)
+      .map((item) => item.calories);
+  assert.deepEqual(caloriesFor("low-calorie"), [250, 500, 501]);
+  assert.deepEqual(caloriesFor("under-500-calories"), [250, 500]);
 });
 
 test("combined nutrition filters narrow items as expected", () => {

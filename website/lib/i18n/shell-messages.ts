@@ -39,7 +39,8 @@ export type ShellMessages = {
     decline: string;
     manage: string;
     profileStatisticsLabel: string;
-    profileStatisticsNotice: string;
+    acceptShort: string;
+    declineShort: string;
     profileStatisticsBody: string;
     profileStatisticsSignal: string;
     profileStatisticsAllow: string;
@@ -100,12 +101,13 @@ const messages: Record<Locale, ShellMessages> = {
     analyticsConsent: {
       ariaLabel: "Analytics privacy choices",
       title: "Privacy choices",
-      body: "ElevareFit uses anonymous, cookie-free traffic measurement. With your permission, Google Analytics may use analytics cookies to provide additional usage insights. Read our",
+      body: "We count visits anonymously without cookies. Allow Google Analytics cookies?",
       accept: "Accept Google Analytics",
       decline: "Decline Google Analytics",
       manage: "Privacy choices",
-      profileStatisticsLabel: "Basic profile-page statistics",
-      profileStatisticsNotice: "Where permitted, we also count profile-page visits without visitor IDs. Manage or turn off these statistics below.",
+      profileStatisticsLabel: "Manage profile visit counts",
+      acceptShort: "Accept",
+      declineShort: "Decline",
       profileStatisticsAllow: "Allow profile statistics",
       profileStatisticsDecline: "Turn off profile statistics",
       profileStatisticsBody: "These counts help improve the professional directory and show professionals how often their pages are viewed. They use daily totals without visitor IDs. Where permitted, counting starts automatically; elsewhere it waits for consent. Turn this off to stop future counts in this browser.",
@@ -170,12 +172,13 @@ const messages: Record<Locale, ShellMessages> = {
     analyticsConsent: {
       ariaLabel: "Opciones de privacidad de analítica",
       title: "Opciones de privacidad",
-      body: "ElevareFit utiliza una medición de tráfico anónima y sin cookies. Con tu permiso, Google Analytics puede usar cookies de analítica para proporcionar información adicional sobre el uso. Consulta nuestra",
+      body: "Contamos visitas anónimas sin cookies. ¿Aceptas las cookies de Google Analytics?",
       accept: "Aceptar Google Analytics",
       decline: "Rechazar Google Analytics",
       manage: "Opciones de privacidad",
-      profileStatisticsLabel: "Estadísticas básicas de páginas de profesionales",
-      profileStatisticsNotice: "Donde está permitido, también contamos visitas a perfiles sin identificar visitantes. Puedes administrar o desactivar estas estadísticas abajo.",
+      profileStatisticsLabel: "Gestionar el conteo de visitas a perfiles",
+      acceptShort: "Aceptar",
+      declineShort: "Rechazar",
       profileStatisticsAllow: "Permitir estadísticas de perfiles",
       profileStatisticsDecline: "Desactivar estadísticas de perfiles",
       profileStatisticsBody: "Estos recuentos ayudan a mejorar el directorio y muestran a los profesionales cuántas veces se ven sus páginas. Usan totales diarios sin identificar visitantes. Donde está permitido, comienzan automáticamente; en otros lugares esperan tu consentimiento. Desactiva esta opción para detener futuros recuentos en este navegador.",
@@ -240,12 +243,13 @@ const messages: Record<Locale, ShellMessages> = {
     analyticsConsent: {
       ariaLabel: "Opções de privacidade de análise",
       title: "Opções de privacidade",
-      body: "A ElevareFit usa medição de tráfego anônima e sem cookies. Com a sua permissão, o Google Analytics pode usar cookies de análise para fornecer informações adicionais sobre o uso. Consulte nossa",
+      body: "Contamos visitas anônimas sem cookies. Aceita os cookies do Google Analytics?",
       accept: "Aceitar Google Analytics",
       decline: "Recusar Google Analytics",
       manage: "Opções de privacidade",
-      profileStatisticsLabel: "Estatísticas básicas das páginas de profissionais",
-      profileStatisticsNotice: "Onde permitido, também contamos visitas a perfis sem identificar visitantes. Você pode gerenciar ou desativar essas estatísticas abaixo.",
+      profileStatisticsLabel: "Gerenciar a contagem de visitas a perfis",
+      acceptShort: "Aceitar",
+      declineShort: "Recusar",
       profileStatisticsAllow: "Permitir estatísticas de perfis",
       profileStatisticsDecline: "Desativar estatísticas de perfis",
       profileStatisticsBody: "Essas contagens ajudam a melhorar o diretório e mostram aos profissionais quantas vezes suas páginas são vistas. Usam totais diários sem identificar visitantes. Onde permitido, começam automaticamente; nos demais locais, aguardam consentimento. Desative esta opção para interromper futuras contagens neste navegador.",

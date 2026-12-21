@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { TrackedLink } from "@/components/TrackedLink";
 import { StructuredData } from "@/components/StructuredData";
 import { NutritionExplorerFallback } from "@/components/nutrition/NutritionExplorerFallback";
 import { LogbookCTA } from "@/components/nutrition/LogbookCTA";
@@ -97,29 +98,29 @@ export default async function FastFoodNutritionVariantPage({
     <div className="container">
       <StructuredData data={buildNutritionItemListSchema({ items: schemaItems, pageUrl })} />
 
-      <section className="hero">
+      <section className="hero menu-hero">
         <div className="eyebrow">Fast food nutrition</div>
         <h1>{pageCopy.headline}</h1>
         <p className="page-intro">{pageCopy.intro}</p>
 
-        <div className="hero-proof">
-          <article className="proof-card">
-            <span className="proof-label">Restaurants</span>
-            <div className="proof-value">{fastFoodData.restaurants.length}</div>
-            <p className="proof-copy">Popular restaurants included in this fast food nutrition view.</p>
-          </article>
-          <article className="proof-card">
-            <span className="proof-label">Items in this view</span>
-            <div className="proof-value">{schemaItems.length}</div>
-            <p className="proof-copy">Filtered menu items available after applying the current macro view.</p>
-          </article>
-          <article className="proof-card">
-            <span className="proof-label">Compare</span>
-            <div className="proof-value">Calories and macros</div>
-            <p className="proof-copy">Search and sort menu items across the listed restaurants.</p>
-          </article>
-        </div>
+        {view === "low-calorie" && (
+          <div className="hero-actions">
+            <TrackedLink
+              className="button button-secondary"
+              href="/nutrition/fast-food/under-500-calories"
+              eventName="nutrition_nav_click"
+              eventParams={{ source_page: "fast_food_low_calorie", destination_page: "under_500_calories" }}
+            >
+              See items with 500 calories or less
+            </TrackedLink>
+          </div>
+        )}
+        <p className="menu-stats">{schemaItems.length} items · {fastFoodData.restaurants.length} restaurants</p>
       </section>
+
+      <Suspense fallback={<NutritionExplorerFallback />}>
+        <NutritionExplorer items={fastFoodData.items} variant={pageCopy.variant} showRestaurant />
+      </Suspense>
 
       <section className="section">
         <div className="section-head">
@@ -136,13 +137,9 @@ export default async function FastFoodNutritionVariantPage({
         />
       </section>
 
-      <Suspense fallback={<NutritionExplorerFallback />}>
-        <NutritionExplorer items={fastFoodData.items} variant={pageCopy.variant} showRestaurant />
-      </Suspense>
-
       <RelatedNutritionLinks
         title="More fast food nutrition guides"
-        description="Switch between curated fast food views for higher protein, lower calorie, and under-500-calorie options."
+        description="Switch between curated fast food views for higher protein, lower calorie, and options with up to 500 calories."
         links={getFastFoodViewLinks(view)}
         sourcePage={`fast_food_${view}_views`}
       />

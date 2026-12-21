@@ -2,6 +2,7 @@
 
 import { useDeferredValue, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { ContextualLogbookCta } from "@/components/logbook/ContextualLogbookCta";
 import { NutritionFilters } from "@/components/nutrition/NutritionFilters";
 import { NutritionItemCard } from "@/components/nutrition/NutritionItemCard";
 import { NutritionSort } from "@/components/nutrition/NutritionSort";
@@ -54,60 +55,59 @@ export function NutritionExplorer({
   const deferredSearch = useDeferredValue(filters.search);
 
   const visibleItems = useMemo(() => {
-      const normalizedSearch = deferredSearch.trim().toLocaleLowerCase(locale);
-      const filtered = filterAndSortNutritionItems({
-        items,
-        variant,
-        filters: {
-          ...filters,
-          search: "",
-        },
-        sort,
-      });
+    const normalizedSearch = deferredSearch.trim().toLocaleLowerCase(locale);
+    const filtered = filterAndSortNutritionItems({
+      items,
+      variant,
+      filters: {
+        ...filters,
+        search: "",
+      },
+      sort,
+    });
 
-      if (!normalizedSearch) return filtered;
+    if (!normalizedSearch) return filtered;
 
-      return filtered.filter((item) => {
-        const displayItem = localizeNutritionProduct(item, locale);
-        return [item.productName, item.restaurantName, item.category, displayItem.productName, displayItem.category]
-          .filter(Boolean)
-          .some((value) => value!.toLocaleLowerCase(locale).includes(normalizedSearch));
-      });
-    }, [deferredSearch, filters, items, locale, sort, variant]);
+    return filtered.filter((item) => {
+      const displayItem = localizeNutritionProduct(item, locale);
+      return [item.productName, item.restaurantName, item.category, displayItem.productName, displayItem.category]
+        .filter(Boolean)
+        .some((value) => value!.toLocaleLowerCase(locale).includes(normalizedSearch));
+    });
+  }, [deferredSearch, filters, items, locale, sort, variant]);
 
   const categories = useMemo(() => getRestaurantCategories(items), [items]);
+  const renderCard = (item: NutritionProduct) => (
+    <NutritionItemCard key={item.id} item={item} showRestaurant={showRestaurant} locale={locale} />
+  );
 
   return (
-    <section className="section">
+    <section className="section menu-explorer">
       <article className="panel tool-form-card">
-        <div className="section-head tool-form-head">
-          <span className="meta-pill">{messages.variants[variant] ?? nutritionVariantConfig[variant].label}</span>
-          <h2>{messages.title}</h2>
-          <p>{messages.copy}</p>
-        </div>
-
+        <h2 className="sr-only">{messages.title}</h2>
         <div className="nutrition-toolbar">
           <NutritionFilters categories={categories} filters={filters} onChange={setFilters} locale={locale} />
           <NutritionSort value={sort} onChange={setSort} locale={locale} />
         </div>
 
-        <div className="nutrition-results-head">
+        <div className="nutrition-results-head" role="status" aria-atomic="true">
           <strong>{formatNumber(visibleItems.length, locale)} {visibleItems.length === 1 ? messages.itemSingular : messages.itemPlural}</strong>
-          <span>{messages.total.replace("{count}", formatNumber(items.length, locale))}</span>
         </div>
 
         {visibleItems.length ? (
           <>
+            <div className="nutrition-mobile-view">
+              <div className="nutrition-card-grid">{visibleItems.slice(0, 3).map(renderCard)}</div>
+            </div>
+            <ContextualLogbookCta sourceType="restaurant" ctaPosition="nutrition_preview" locale={locale} />
             <div className="nutrition-desktop-view">
               <NutritionTable items={visibleItems} showRestaurant={showRestaurant} locale={locale} />
             </div>
-            <div className="nutrition-mobile-view">
-              <div className="nutrition-card-grid">
-                {visibleItems.map((item) => (
-                  <NutritionItemCard key={item.id} item={item} showRestaurant={showRestaurant} locale={locale} />
-                ))}
+            {visibleItems.length > 3 && (
+              <div className="nutrition-mobile-view">
+                <div className="nutrition-card-grid">{visibleItems.slice(3).map(renderCard)}</div>
               </div>
-            </div>
+            )}
           </>
         ) : (
           <div className="tool-warning">{messages.empty}</div>

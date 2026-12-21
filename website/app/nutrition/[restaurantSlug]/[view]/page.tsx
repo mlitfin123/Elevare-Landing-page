@@ -126,12 +126,15 @@ export default async function RestaurantNutritionVariantPage({
     view,
   );
   const pageUrl = absoluteUrl(pageCopy.pathname);
+  const suggestedView = view === "low-calorie"
+    ? restaurantViewLinks.find((link) => link.href.endsWith("/under-500-calories"))
+    : restaurantViewLinks[0];
 
   return (
     <div className="container">
       <StructuredData data={buildNutritionItemListSchema({ items: schemaItems, pageUrl })} />
 
-      <section className="hero">
+      <section className="hero menu-hero">
         <div className="eyebrow">Restaurant nutrition</div>
         <h1>{pageCopy.headline}</h1>
         <p className="page-intro">{pageCopy.intro}</p>
@@ -149,34 +152,18 @@ export default async function RestaurantNutritionVariantPage({
           </TrackedLink>
           <TrackedLink
             className="button button-secondary"
-            href={restaurantViewLinks[0]?.href ?? `/nutrition/${restaurantData.summary.slug}`}
+            href={suggestedView?.href ?? `/nutrition/${restaurantData.summary.slug}`}
             eventName="nutrition_nav_click"
             eventParams={{
               source_page: `${restaurantData.summary.slug}_${view}`,
-              destination_page: restaurantViewLinks[0]?.href ?? `/nutrition/${restaurantData.summary.slug}`,
+              destination_page: suggestedView?.href ?? `/nutrition/${restaurantData.summary.slug}`,
             }}
           >
-            Explore another nutrition view
+            {view === "low-calorie" ? "See items with 500 calories or less" : "Explore another nutrition view"}
           </TrackedLink>
         </div>
 
-        <div className="hero-proof">
-          <article className="proof-card">
-            <span className="proof-label">Items in this view</span>
-            <div className="proof-value">{schemaItems.length}</div>
-            <p className="proof-copy">Filtered menu items available in this curated nutrition view.</p>
-          </article>
-          <article className="proof-card">
-            <span className="proof-label">Restaurant menu items</span>
-            <div className="proof-value">{restaurantData.summary.itemCount}</div>
-            <p className="proof-copy">Compare this filtered view against the full menu when needed.</p>
-          </article>
-          <article className="proof-card">
-            <span className="proof-label">Sort options</span>
-            <div className="proof-value">Protein, calories, carbs, fat</div>
-            <p className="proof-copy">Re-sort the page anytime to compare macro tradeoffs more clearly.</p>
-          </article>
-        </div>
+        <p className="menu-stats">{schemaItems.length} of {restaurantData.summary.itemCount} menu items</p>
       </section>
 
       <Suspense fallback={<NutritionExplorerFallback />}>

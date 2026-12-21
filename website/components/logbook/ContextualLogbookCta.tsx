@@ -108,6 +108,8 @@ export function ContextualLogbookCta({
   const pathname = usePathname() ?? "/";
   const resolvedLocale = locale ?? localeFromPathname(pathname);
   const ctaCopy = getLogbookCtaCopy({ sourceType, locale: resolvedLocale, variant, toolSlug });
+  const menuPreview = ctaPosition === "nutrition_preview";
+  const download = resolvedLocale === "en" ? "Get Logbook" : resolvedLocale === "es-419" ? "Descargar Logbook" : "Baixar o Logbook";
   const accessibility = getLogbookCtaAccessibility(resolvedLocale);
   const root = useRef<HTMLElement>(null);
   const { sourceSlug, pagePath } = pageSource(pathname);
@@ -164,14 +166,16 @@ export function ContextualLogbookCta({
     <>
       <section
         ref={root}
-        className={`logbook-contextual-cta logbook-contextual-cta--${ctaCopy.presentation}`}
+        className={`logbook-contextual-cta logbook-contextual-cta--${menuPreview ? "menu" : ctaCopy.presentation}`}
         aria-label={`${ctaCopy.title} ${accessibility.withLogbook}`}
       >
         <div className="logbook-contextual-cta-copy">
-          <span className="meta-pill">{ctaCopy.eyebrow}</span>
-          <h2>{ctaCopy.title}</h2>
-          <p>{ctaCopy.description}</p>
-          <p className="logbook-contextual-supporting">{ctaCopy.supportingText}</p>
+          {menuPreview ? <h2>{ctaCopy.description}</h2> : <>
+            <span className="meta-pill">{ctaCopy.eyebrow}</span>
+            <h2>{ctaCopy.title}</h2>
+            <p>{ctaCopy.description}</p>
+            <p className="logbook-contextual-supporting">{ctaCopy.supportingText}</p>
+          </>}
         </div>
         <div className="logbook-contextual-actions" aria-label={accessibility.chooseDestination}>
           {deepLinkHref ? (
@@ -186,20 +190,20 @@ export function ContextualLogbookCta({
                 href={store.href}
                 onClick={() => recordOpen(store.store === "ios" ? "ios_store" : "android_store")}
               >
-                {store.store === "ios" ? `${ctaCopy.action} ${accessibility.onIphone}` : `${ctaCopy.action} ${accessibility.onAndroid}`}
+                {menuPreview ? download : ctaCopy.action} {store.store === "ios" ? accessibility.onIphone : accessibility.onAndroid}
               </a>
             ))
           )}
         </div>
       </section>
-      <MobileStickyCta
+      {!menuPreview && <MobileStickyCta
         sourceType={sourceType}
         action={ctaCopy.action}
         locale={resolvedLocale}
         ariaLabel={accessibility.stickyShortcut}
         dismissLabel={accessibility.dismissStickyShortcut}
         onOpen={recordOpen}
-      />
+      />}
     </>
   );
 }

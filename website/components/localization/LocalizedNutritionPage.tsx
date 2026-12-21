@@ -111,31 +111,28 @@ function localizedRelatedRestaurantLinks(restaurants: Array<{ slug: string; name
 }
 
 function variantCopy(name: string | null, view: NutritionVariant, locale: Locale) {
-  const label = translateViewLabel(view, locale).toLocaleLowerCase(locale);
-  const subject = name ?? (locale === "es-419" ? "comida rapida" : locale === "pt-BR" ? "fast food" : "fast food");
-  if (locale === "es-419") return {
-    title: `${subject}: opciones de ${label}`,
-    description: `Compara opciones de ${label} de ${subject}, incluidas calorias, proteina, carbohidratos, grasa y porciones.`,
-    headline: `Opciones de ${label} de ${subject}.`,
-    intro: `Usa esta vista para comparar productos de ${subject} segun calorias, proteina, carbohidratos, grasa y tamano de porcion.`,
+  const es = locale === "es-419";
+  const subject = name ?? (es ? "Comida rápida" : "Fast food");
+  const ranking = {
+    "low-calorie": es ? "Menos calorías primero" : "Menos calorias primeiro",
+    "low-carb": es ? "Menos carbohidratos primero" : "Menos carboidratos primeiro",
+    "high-protein": es ? "Más proteína primero" : "Mais proteína primeiro",
+    "under-500-calories": es ? "Hasta 500 calorías por porción" : "Até 500 calorias por porção",
+    all: es ? "Menú completo" : "Cardápio completo",
+  }[view];
+  return {
+    headline: `${subject} — ${ranking}`,
+    intro: es ? "Compara los valores por porción." : "Compare os valores por porção.",
   };
-  if (locale === "pt-BR") return {
-    title: `${subject}: opcoes de ${label}`,
-    description: `Compare opcoes de ${label} de ${subject}, incluindo calorias, proteina, carboidratos, gordura e porcoes.`,
-    headline: `Opcoes de ${label} de ${subject}.`,
-    intro: `Use esta pagina para comparar produtos de ${subject} por calorias, proteina, carboidratos, gordura e tamanho da porcao.`,
-  };
-  return { title: `${subject}: ${label}`, description: `Compare ${label} options from ${subject}.`, headline: `${label} options from ${subject}.`, intro: `Compare calories and macros across this view.` };
 }
 
 function HeroStats({ locale, itemCount, categoryCount }: { locale: Locale; itemCount: number; categoryCount?: number }) {
   const messages = getCatalogMessages(locale).nutrition.restaurant;
   return (
-    <div className="hero-proof">
-      <article className="proof-card"><span className="proof-label">{messages.menuItems}</span><div className="proof-value">{formatNumber(itemCount, locale)}</div><p className="proof-copy">{messages.menuItemsCopy}</p></article>
-      {categoryCount != null ? <article className="proof-card"><span className="proof-label">{messages.categories}</span><div className="proof-value">{formatNumber(categoryCount, locale)}</div><p className="proof-copy">{messages.categoriesCopy}</p></article> : null}
-      <article className="proof-card"><span className="proof-label">{messages.macros}</span><div className="proof-value">{messages.macrosValue}</div><p className="proof-copy">{messages.macrosCopy}</p></article>
-    </div>
+    <p className="menu-stats">
+      {messages.menuItems} · {formatNumber(itemCount, locale)}
+      {categoryCount != null && ` · ${messages.categories} · ${formatNumber(categoryCount, locale)}`}
+    </p>
   );
 }
 
@@ -171,7 +168,7 @@ async function RestaurantPage({ locale, restaurantSlug }: { locale: Locale; rest
   return (
     <div className="container">
       <StructuredData data={buildNutritionItemListSchema({ items, pageUrl: absoluteUrl(pathname) })} />
-      <section className="hero"><div className="eyebrow">{messages.restaurant.eyebrow}</div><h1>{interpolate(messages.restaurant.headline, { restaurant: data.summary.name })}</h1><p className="page-intro">{interpolate(messages.restaurant.intro, { restaurant: data.summary.name })}</p><div className="hero-actions"><TrackedLink className="button button-primary" href={localizePathname(`/nutrition/${restaurantSlug}/high-protein/`, locale)} eventName="nutrition_nav_click" eventParams={{ source_page: `localized_restaurant_${restaurantSlug}`, destination_page: "high_protein" }}>{messages.restaurant.highProteinCta}</TrackedLink><TrackedLink className="button button-secondary" href={localizePathname(`/nutrition/${restaurantSlug}/under-500-calories/`, locale)} eventName="nutrition_nav_click" eventParams={{ source_page: `localized_restaurant_${restaurantSlug}`, destination_page: "under_500" }}>{messages.restaurant.under500Cta}</TrackedLink></div><HeroStats locale={locale} itemCount={data.summary.itemCount} categoryCount={data.summary.categoryCount} /></section>
+      <section className="hero menu-hero"><div className="eyebrow">{messages.restaurant.eyebrow}</div><h1>{interpolate(messages.restaurant.headline, { restaurant: data.summary.name })}</h1><p className="page-intro">{interpolate(messages.restaurant.intro, { restaurant: data.summary.name })}</p><div className="hero-actions"><TrackedLink className="button button-primary" href={localizePathname(`/nutrition/${restaurantSlug}/high-protein/`, locale)} eventName="nutrition_nav_click" eventParams={{ source_page: `localized_restaurant_${restaurantSlug}`, destination_page: "high_protein" }}>{messages.restaurant.highProteinCta}</TrackedLink><TrackedLink className="button button-secondary" href={localizePathname(`/nutrition/${restaurantSlug}/under-500-calories/`, locale)} eventName="nutrition_nav_click" eventParams={{ source_page: `localized_restaurant_${restaurantSlug}`, destination_page: "under_500" }}>{messages.restaurant.under500Cta}</TrackedLink></div><HeroStats locale={locale} itemCount={data.summary.itemCount} categoryCount={data.summary.categoryCount} /></section>
       <Suspense fallback={<NutritionExplorerFallback locale={locale} />}><NutritionExplorer items={data.items} locale={locale} /></Suspense>
       <RelatedNutritionLinks title={interpolate(messages.restaurant.moreViews, { restaurant: data.summary.name })} description={messages.restaurant.moreViewsCopy} links={localizedRestaurantViewLinks(data.summary.name, restaurantSlug, locale)} sourcePage={`localized_restaurant_${restaurantSlug}_views`} locale={locale} />
       <RelatedNutritionLinks title={messages.restaurant.moreRestaurants} description={messages.restaurant.moreRestaurantsCopy} links={localizedRelatedRestaurantLinks(related, locale)} sourcePage={`localized_restaurant_${restaurantSlug}_related`} locale={locale} />
@@ -209,11 +206,17 @@ async function VariantPage({ locale, restaurantSlug, view }: { locale: Locale; r
   const relatedLinks = fastFood
     ? getFastFoodViewLinks(view as "high-protein" | "low-calorie" | "under-500-calories").map((link) => ({ ...link, label: `${messages.variant.fastFoodGuides}: ${translateViewLabel(link.href.split("/").at(-1) ?? "all", locale)}` }))
     : localizedRestaurantViewLinks(name!, restaurantSlug!, locale, view as "high-protein" | "low-calorie" | "under-500-calories" | "low-carb");
+  const suggestedView = view === "low-calorie"
+    ? relatedLinks.find((link) => link.href.includes("/under-500-calories"))
+    : relatedLinks[0];
+  const suggestedLabel = view === "low-calorie"
+    ? locale === "es-419" ? "Ver opciones de hasta 500 calorías" : "Ver opções com até 500 calorias"
+    : messages.variant.anotherView;
   return (
     <div className="container">
       <StructuredData data={buildNutritionItemListSchema({ items: filtered, pageUrl: absoluteUrl(pathname) })} />
-      <section className="hero"><div className="eyebrow">{fastFood ? messages.variant.fastFoodEyebrow : messages.variant.restaurantEyebrow}</div><h1>{copy.headline}</h1><p className="page-intro">{copy.intro}</p><div className="hero-actions"><TrackedLink className="button button-primary" href={localizePathname(basePath, locale)} eventName="nutrition_nav_click" eventParams={{ source_page: "localized_nutrition_variant", destination_page: "all_items" }}>{messages.variant.allFacts}</TrackedLink>{relatedLinks[0] ? <TrackedLink className="button button-secondary" href={localizePathname(relatedLinks[0].href, locale)} eventName="nutrition_nav_click" eventParams={{ source_page: "localized_nutrition_variant", destination_page: relatedLinks[0].href }}>{messages.variant.anotherView}</TrackedLink> : null}</div><HeroStats locale={locale} itemCount={filtered.length} categoryCount={categoryCount} /></section>
-      <Suspense fallback={<NutritionExplorerFallback locale={locale} />}><NutritionExplorer items={items} variant={variant} locale={locale} /></Suspense>
+      <section className="hero menu-hero"><div className="eyebrow">{fastFood ? messages.variant.fastFoodEyebrow : messages.variant.restaurantEyebrow}</div><h1>{copy.headline}</h1><p className="page-intro">{copy.intro}</p><div className="hero-actions"><TrackedLink className="button button-primary" href={localizePathname(basePath, locale)} eventName="nutrition_nav_click" eventParams={{ source_page: "localized_nutrition_variant", destination_page: "all_items" }}>{messages.variant.allFacts}</TrackedLink>{suggestedView ? <TrackedLink className="button button-secondary" href={localizePathname(suggestedView.href, locale)} eventName="nutrition_nav_click" eventParams={{ source_page: "localized_nutrition_variant", destination_page: suggestedView.href }}>{suggestedLabel}</TrackedLink> : null}</div><HeroStats locale={locale} itemCount={filtered.length} categoryCount={categoryCount} /></section>
+      <Suspense fallback={<NutritionExplorerFallback locale={locale} />}><NutritionExplorer items={items} variant={variant} showRestaurant={fastFood} locale={locale} /></Suspense>
       {fastFood ? <section className="section"><div className="section-head"><div className="eyebrow">{messages.variant.popularRestaurants}</div><h2 className="section-title">{messages.variant.popularRestaurantsTitle}</h2><p className="section-copy">{messages.variant.popularRestaurantsCopy}</p></div><PopularRestaurantLinks restaurants={restaurants} sourcePage="localized_fast_food_restaurants" locale={locale} /></section> : null}
       <RelatedNutritionLinks title={fastFood ? messages.variant.fastFoodGuides : interpolate(messages.restaurant.moreViews, { restaurant: name! })} description={fastFood ? messages.variant.fastFoodGuidesCopy : messages.restaurant.moreViewsCopy} links={relatedLinks} sourcePage="localized_nutrition_variant_links" locale={locale} />
       <RelatedNutritionLinks title={messages.restaurant.relatedTools} description={messages.restaurant.relatedToolsCopy} links={localizedToolLinks(locale)} sourcePage="localized_nutrition_variant_tools" locale={locale} />

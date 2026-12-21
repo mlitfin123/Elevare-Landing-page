@@ -62,7 +62,7 @@ export const fastFoodGuideLinks: LinkItem[] = [
   },
   {
     href: "/nutrition/fast-food/under-500-calories",
-    label: "Fast Food Meals Under 500 Calories",
+    label: "Fast Food With 500 Calories or Less",
   },
 ];
 
@@ -93,7 +93,7 @@ export function getRestaurantVariantCopy(
         title: `Highest Protein Items at ${restaurantName}`,
         description: `Compare the highest protein menu items at ${restaurantName}, including calories, carbs, fat, and protein per calorie.`,
         headline: `Highest protein items at ${restaurantName}.`,
-        intro: `Use this page to compare the highest protein items at ${restaurantName} and see how each option stacks up for calories, carbs, fat, and protein per calorie.`,
+        intro: `Items are sorted by protein per serving, highest first. Set a minimum to narrow the list.`,
         pathname: `/nutrition/${restaurantSlug}/high-protein`,
         variant: "high-protein",
       };
@@ -101,8 +101,8 @@ export function getRestaurantVariantCopy(
       return {
         title: `Low Calorie ${restaurantName} Options`,
         description: `Browse lower calorie ${restaurantName} menu items and compare calories, protein, carbs, fat, and serving sizes before you order.`,
-        headline: `Low calorie ${restaurantName} options.`,
-        intro: `Browse lower calorie items from ${restaurantName} and compare macros side by side when you want to keep calories in check without guessing.`,
+        headline: `${restaurantName} menu by calories`,
+        intro: `Menu items are sorted by calories per serving, lowest first. Set a maximum in More filters.`,
         pathname: `/nutrition/${restaurantSlug}/low-calorie`,
         variant: "low-calorie",
       };
@@ -110,7 +110,7 @@ export function getRestaurantVariantCopy(
       return {
         title: `${restaurantName} Meals Under 500 Calories`,
         description: `See ${restaurantName} items with 500 calories or less and compare calories, protein, carbs, fat, and serving sizes.`,
-        headline: `${restaurantName} items under 500 calories.`,
+        headline: `${restaurantName} items with 500 calories or less`,
         intro: `This view filters ${restaurantName} menu items down to 500 calories or less so you can compare smaller meals, lighter add-ons, and better high-protein tradeoffs.`,
         pathname: `/nutrition/${restaurantSlug}/under-500-calories`,
         variant: "under-500-calories",
@@ -119,8 +119,8 @@ export function getRestaurantVariantCopy(
       return {
         title: `Low Carb ${restaurantName} Options`,
         description: `Compare lower carb ${restaurantName} menu items by calories, protein, fat, serving size, and total carbohydrates.`,
-        headline: `Low carb ${restaurantName} options.`,
-        intro: `Use this page to sort ${restaurantName} items by carbs and find lower carb options while still keeping protein, calories, and fat in view.`,
+        headline: `${restaurantName} menu by carbs`,
+        intro: `Items with carb information appear in order from fewest to most carbs per serving.`,
         pathname: `/nutrition/${restaurantSlug}/low-carb`,
         variant: "low-carb",
       };
@@ -142,8 +142,8 @@ export function getFastFoodVariantCopy(view: FastFoodNutritionView): VariantCopy
       return {
         title: "Fast Food Low Calorie Options",
         description: "Browse lower calorie fast food items across popular restaurants and compare calories, protein, carbs, fat, and serving sizes.",
-        headline: "Fast food low calorie options.",
-        intro: "Use this view to compare lower calorie fast food options across multiple restaurants without bouncing between separate nutrition PDFs and menus.",
+        headline: "Fast food menus by calories",
+        intro: "Compare menu items across restaurants, starting with the fewest calories per serving.",
         pathname: "/nutrition/fast-food/low-calorie",
         variant: "low-calorie",
       };
@@ -151,7 +151,7 @@ export function getFastFoodVariantCopy(view: FastFoodNutritionView): VariantCopy
       return {
         title: "Fast Food Meals Under 500 Calories",
         description: "See fast food menu items with 500 calories or less and compare calories, protein, carbs, fat, and serving sizes across restaurants.",
-        headline: "Fast food meals under 500 calories.",
+        headline: "Fast food with 500 calories or less",
         intro: "This view filters popular fast food items down to 500 calories or less so you can compare lighter meals and better high-protein options across restaurants.",
         pathname: "/nutrition/fast-food/under-500-calories",
         variant: "under-500-calories",
@@ -182,7 +182,7 @@ export function getRestaurantViewLinks(
     },
     {
       href: `/nutrition/${restaurantSlug}/under-500-calories`,
-      label: `${restaurantName} Meals Under 500 Calories`,
+      label: `${restaurantName} Meals With 500 Calories or Less`,
       view: "under-500-calories",
     },
     {
