@@ -271,6 +271,15 @@ test("translation helpers interpolate, pluralize, and fall back without exposing
   assert.equal(pluralize("pt-BR", 2, { one: "{count} perfil", other: "{count} perfis" }), "2 perfis");
 });
 
+test("the live Hammer Curls guide is distinct from the alternating variation in the bootstrap catalog", () => {
+  assert.equal(localizeExerciseName("Hammer Curls", "es-419"), "Curl martillo");
+  assert.equal(localizeExerciseName("Hammer Curls", "pt-BR"), "Rosca martelo");
+  for (const guides of [spanishGuides, portugueseGuides]) {
+    assert.ok(guides["hammer-curls"]?.length);
+    assert.notDeepEqual(guides["hammer-curls"], guides["alternate-hammer-curl"]);
+  }
+});
+
 test("each catalog exercise has a translated title, labels and steps when supplied", () => {
   const seed = JSON.parse(fs.readFileSync(path.resolve(projectRoot, "../supabase/seed/training_bootstrap.json"), "utf8"));
   for (const [locale, guides] of [["es-419", spanishGuides], ["pt-BR", portugueseGuides]] as const) {

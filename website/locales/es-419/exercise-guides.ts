@@ -179,6 +179,13 @@ const guides: Partial<Record<string, readonly string[]>> = {
     "Flexiona los codos para acercar la carga a los hombros sin mover la parte superior de los brazos.",
     "Contrae los bíceps un instante y baja lentamente sin balancearte.",
   ],
+  "hammer-curls": [
+    "De pie, sostén una mancuerna a cada lado del cuerpo con las palmas hacia los muslos.",
+    "Mantén los codos junto al torso y mueve solo los antebrazos.",
+    "Exhala y flexiona los codos para llevar las mancuernas hacia los hombros sin girar las muñecas.",
+    "Haz una pausa breve y contrae los bíceps.",
+    "Inhala mientras bajas lentamente las mancuernas a la posición inicial.",
+  ],
   "alternate-hammer-curl": [
     "De pie, sostén una mancuerna a cada lado con los codos junto al cuerpo.",
     "Mantén las palmas hacia el cuerpo y eleva una mancuerna hacia el hombro sin girar la muñeca.",

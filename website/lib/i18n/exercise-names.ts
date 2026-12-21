@@ -31,6 +31,7 @@ export const exerciseNames: Record<string, readonly [spanish: string, portuguese
   "Straight-Arm Pulldown": ["Jalón con brazos rectos", "Puxada na polia com braços estendidos"],
   "Barbell Curl": ["Curl de bíceps con barra", "Rosca direta com barra"],
   "Alternate Hammer Curl": ["Curl martillo alterno", "Rosca martelo alternada"],
+  "Hammer Curls": ["Curl martillo", "Rosca martelo"],
   "Barbell Squat": ["Sentadilla con barra", "Agachamento com barra"],
   "Leg Extensions": ["Extensión de rodillas en máquina", "Cadeira extensora"],
   "Lying Leg Curls": ["Curl femoral acostado", "Mesa flexora"],

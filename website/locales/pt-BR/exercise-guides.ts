@@ -179,6 +179,13 @@ const guides: Partial<Record<string, readonly string[]>> = {
     "Flexione os cotovelos e leve a carga em direção aos ombros sem mover a parte superior dos braços.",
     "Contraia os bíceps por um instante e desça devagar sem balanço.",
   ],
+  "hammer-curls": [
+    "Em pé, segure um halter de cada lado do corpo com as palmas voltadas para as coxas.",
+    "Mantenha os cotovelos junto ao tronco e mova apenas os antebraços.",
+    "Solte o ar e flexione os cotovelos para levar os halteres até os ombros sem girar os punhos.",
+    "Faça uma breve pausa e contraia os bíceps.",
+    "Inspire enquanto desce os halteres devagar até a posição inicial.",
+  ],
   "alternate-hammer-curl": [
     "Em pé, segure um halter de cada lado com os cotovelos junto ao corpo.",
     "Mantenha as palmas voltadas para o corpo e eleve um halter até o ombro sem girar o punho.",
