@@ -4,6 +4,7 @@ import Link from "next/link";
 import CategorySpecialties from "./CategorySpecialties";
 import { CategoryCatalog, CategoryMembership, CategorySnapshot, categoryCopy, categorySelectionValid } from "@/lib/category-specialties";
 import { categoryAvailable, scopeCopy } from '@/lib/launch-scope';
+import { planWebsiteEdits, type WebsiteEditResult } from "@/lib/website-profile-edits";
 import { saveProfessionalSection } from "@/lib/professional-publication-client";
 import { getProfessionalPublicationMessages } from "@/lib/i18n/professional-publication-messages";
 import { focusProfileField, profileFieldTarget } from "@/lib/profile-field-navigation";
@@ -157,6 +158,7 @@ type ProfessionalFormState = {
 };
 
 type WebsiteDetailsSnapshot = {
+  content?: { bio?: string; coaching_style?: string; languages?: string[]; availability_details?: string };
   introduction: string | null;
   photo_url: string | null;
   photo_path: string | null;
@@ -517,7 +519,7 @@ export function ProfessionalProfileEditor() {
   const [languageDraft, setLanguageDraft] = useState("");
   const [selectedCredentialFiles, setSelectedCredentialFiles] = useState<Record<string, File>>({});
   const [credentialUploadFeedback, setCredentialUploadFeedback] = useState<Record<string, CredentialUploadFeedback>>({});
-  const savedFormSnapshot = useRef("");
+  const [savedFormSnapshot, setSavedFormSnapshot] = useState("");
   const resetSavedFormSnapshot = useRef(true);
   const onboardingTracked = useRef(false);
   const approvalTracked = useRef(false);
@@ -541,17 +543,17 @@ export function ProfessionalProfileEditor() {
     });
   });
 
-  const snapshot = useMemo(() => JSON.stringify({ form, credentials, services, removeCurrentPhoto,
+  const snapshot = useMemo(() => JSON.stringify({ form, credentials, services, categories: categoryMemberships, removeCurrentPhoto,
     photo: selectedPhotoFile ? [selectedPhotoFile.name, selectedPhotoFile.size, selectedPhotoFile.lastModified] : null,
     documents: Object.entries(selectedCredentialFiles).map(([id, file]) => [id, file.name, file.size, file.lastModified]),
-  }), [form, credentials, services, removeCurrentPhoto, selectedPhotoFile, selectedCredentialFiles]);
+  }), [form, credentials, services, categoryMemberships, removeCurrentPhoto, selectedPhotoFile, selectedCredentialFiles]);
   useEffect(() => {
     if (resetSavedFormSnapshot.current) {
-      savedFormSnapshot.current = snapshot;
+      setSavedFormSnapshot(snapshot);
       resetSavedFormSnapshot.current = false;
       setIsDirty(false);
-    } else setIsDirty(snapshot !== savedFormSnapshot.current);
-  }, [snapshot]);
+    } else setIsDirty(snapshot !== savedFormSnapshot);
+  }, [snapshot, savedFormSnapshot]);
 
   const selectedCategoryStableIds = useMemo(
     () => buildDistinctValues([form.primaryCategoryStableId, ...form.additionalCategoryStableIds]),
@@ -695,6 +697,7 @@ export function ProfessionalProfileEditor() {
       const availabilityRecord = matching?.availability_summary && typeof matching.availability_summary === "object"
         ? matching.availability_summary as Record<string, unknown>
         : null;
+      if (published && (detailsResult?.error || reviewResult?.error)) throw new Error("Could not load website editing status.");
       const details = (detailsResult?.data ?? null) as WebsiteDetailsSnapshot | null;
       setWebsiteDetails(details);
       const socialLinks = details?.links?.social_links ?? profile.social_links;
@@ -724,6 +727,7 @@ export function ProfessionalProfileEditor() {
         getDefaultCurrencyCode(countryCode),
       );
 
+      resetSavedFormSnapshot.current = true;
       setPrimaryLocationId(location?.id ?? null);
       setForm({
         displayName: profile.public_display_name ?? "",
@@ -731,13 +735,13 @@ export function ProfessionalProfileEditor() {
         professionalTitle: profile.professional_title ?? "",
         publicHeadline: profile.public_headline ?? "",
         bestFitSummary: profile.best_fit_summary ?? "",
-        bio: profile.bio ?? "",
+        bio: details?.content?.bio ?? profile.bio ?? "",
         introduction: details?.introduction ?? "",
         yearsExperience: profile.years_experience == null ? "" : String(profile.years_experience),
         selectedSpecialties: loadedSpecialties,
         goalTags: loadedGoals,
         experienceLevelsServed: loadedExperienceLevels,
-        coachingStyle: profile.coaching_approach ?? profile.coaching_style ?? "",
+        coachingStyle: details?.content?.coaching_style ?? profile.coaching_approach ?? profile.coaching_style ?? "",
         serviceBoundaries: profile.service_boundaries ?? "",
         consultationExpectations: profile.consultation_expectations ?? "",
         countryCode,
@@ -751,7 +755,7 @@ export function ProfessionalProfileEditor() {
         availabilityWindows: parseStringArray(profile.typical_availability).length > 0
           ? parseStringArray(profile.typical_availability)
           : parseStringArray(availabilityRecord?.windows),
-        availabilityDetails: profile.availability_details ?? (typeof availabilityRecord?.details === "string" ? availabilityRecord.details : ""),
+        availabilityDetails: details?.content?.availability_details ?? profile.availability_details ?? (typeof availabilityRecord?.details === "string" ? availabilityRecord.details : ""),
         priceFrom: profile.marketplace_price_min_cents != null
           ? String(profile.marketplace_price_min_cents / 100)
           : matching?.price_min_cents != null ? String(matching.price_min_cents / 100) : "",
@@ -768,7 +772,7 @@ export function ProfessionalProfileEditor() {
         tiktokUrl: getJsonString(socialLinks, "tiktok"),
         youtubeUrl: getJsonString(socialLinks, "youtube"),
         linkedinUrl: getJsonString(socialLinks, "linkedin"),
-        languages: parseStringArray(profile.languages),
+        languages: parseStringArray(details?.content?.languages ?? profile.languages),
         primaryCategoryStableId: featuredCategory?.category_slug ?? "",
         additionalCategoryStableIds: memberships.filter((entry) => !entry.is_primary).map((entry) => entry.category_slug),
       });
@@ -1091,7 +1095,13 @@ export function ProfessionalProfileEditor() {
       ["serviceBoundaries", form.serviceBoundaries],
       ["consultationExpectations", form.consultationExpectations],
     ];
+    const baseline = hasPublishedProfile && savedFormSnapshot
+      ? JSON.parse(savedFormSnapshot) as { form: ProfessionalFormState; services: ServiceDraft[] } : null;
     for (const [field, value] of publicTextFields) {
+      // The SQL classifier compares these to the published text. It can stage
+      // a sensitive claim alongside routine changes without blocking the form.
+      if (baseline && (field === "bio" || field === "coachingStyle" ||
+        baseline.form[field as keyof ProfessionalFormState] === value)) continue;
       const contentError = validatePublicProfessionalContent(value);
       if (contentError && !errors[field]) errors[field] = contentError;
     }
@@ -1123,7 +1133,8 @@ export function ProfessionalProfileEditor() {
       if (service.deliveryCadence.trim().length > 240 || service.minimumCommitment.trim().length > 240) reject(service.deliveryCadence.trim().length > 240 ? "deliveryCadence" : "minimumCommitment", "Keep service cadence and commitment details to 240 characters or fewer.");
       if (service.additionalCostsNote.trim().length > 400) reject("additionalCostsNote", "Keep additional cost notes to 400 characters or fewer.");
       const textFields = ["name", "description", "intendedFor", "deliveryCadence", "minimumCommitment", "additionalCostsNote"] as const;
-      const textError = textFields.map(field => ({ field, message: validatePublicProfessionalContent(service[field]) })).find(error => error.message);
+      const priorService = baseline?.services.find((item) => item.id === service.id);
+      const textError = textFields.filter((field) => priorService?.[field] !== service[field]).map(field => ({ field, message: validatePublicProfessionalContent(service[field]) })).find(error => error.message);
       if (textError?.message) reject(textError.field, textError.message);
     }
 
@@ -1204,22 +1215,20 @@ export function ProfessionalProfileEditor() {
     && form.countryCode === normalizeCountryCode(websiteDetails?.country)
     && form.state.trim().toLowerCase() === normalizeRegionValue(form.countryCode, websiteDetails?.region).trim().toLowerCase();
 
+  const editPlan = useMemo(() => planWebsiteEdits(savedFormSnapshot, snapshot, locationRemainsInRegion),
+    [savedFormSnapshot, snapshot, locationRemainsInRegion]);
+
   async function savePublicDetails() {
     const supabase = getSupabaseBrowserClient();
     if (!user || !supabase || !websiteDetails || !profileVersion || saveInFlight.current || saveConflict) return;
-    const previous = JSON.parse(savedFormSnapshot.current) as {
+    const previous = JSON.parse(savedFormSnapshot) as {
       form: ProfessionalFormState; photo: unknown; removeCurrentPhoto: boolean;
     };
-    const introduction = form.introduction.trim();
     const linksChanged = websiteLinkFields.some(([, key]) => form[key] !== previous.form[key]);
     const locationChanged = form.city !== previous.form.city || form.serviceArea !== previous.form.serviceArea;
     const localChange = locationChanged && locationRemainsInRegion;
     const changes: Record<string, unknown> = {};
     const errors: FieldErrors = {};
-    if (introduction !== previous.form.introduction.trim()) {
-      if (introduction.length > 280 || validatePublicProfessionalContent(introduction)) errors.introduction = publicationCopy.introductionReview;
-      changes.introduction = introduction;
-    }
     if (linksChanged) {
       for (const [field, key] of websiteLinkFields) {
         if (key === "websiteLinkText") {
@@ -1276,7 +1285,6 @@ export function ProfessionalProfileEditor() {
       const saved = result.data as { updated_at: string; photo_url: string | null; replaced_photo_path: string | null };
       setProfileVersion(saved.updated_at);
       const savedFields: Partial<ProfessionalFormState> = {};
-      if ("introduction" in changes) savedFields.introduction = introduction;
       if (linksChanged) for (const [, key] of websiteLinkFields) savedFields[key] = form[key].trim();
       if (localChange) Object.assign(savedFields, { city: form.city.trim(), serviceArea: form.serviceArea.trim() });
       if (uploaded && saved.photo_url) {
@@ -1289,7 +1297,7 @@ export function ProfessionalProfileEditor() {
         setPhotoPreviewUrl("");
       }
       previous.form = { ...previous.form, ...savedFields };
-      savedFormSnapshot.current = JSON.stringify(previous);
+      setSavedFormSnapshot(JSON.stringify(previous));
       setForm((current) => {
         const next = { ...current };
         for (const key of Object.keys(savedFields) as Array<keyof typeof savedFields>) {
@@ -1297,7 +1305,7 @@ export function ProfessionalProfileEditor() {
         }
         return next;
       });
-      setIsDirty(snapshot !== savedFormSnapshot.current);
+      setIsDirty(snapshot !== JSON.stringify(previous));
       setPropagationDelayed(result.propagation === "delayed");
       setFeedback(result.propagation === "delayed" ? publicationCopy.delayed
         : locationNeedsReview ? publicationCopy.detailsSavedLocationReview : publicationCopy.detailsSaved);
@@ -1316,8 +1324,7 @@ export function ProfessionalProfileEditor() {
     }
   }
 
-  async function saveRoutineChanges() {
-    if (!user || !profileVersion || saveInFlight.current || saveConflict) return;
+  function websiteEdits() {
     const pricing = (source: Pick<ServiceDraft, "priceFrom" | "priceTo" | "pricingBasis" | "contactForPricing">) => ({
       min_cents: source.contactForPricing ? null : dollarsToCents(source.priceFrom),
       max_cents: source.contactForPricing ? null : dollarsToCents(source.priceTo),
@@ -1326,44 +1333,84 @@ export function ProfessionalProfileEditor() {
     });
     const price = pricing(form);
     const currency = normalizeCurrencyCode(form.currencyCode, getDefaultCurrencyCode(form.countryCode));
-    const servicePrices = services.filter((service) => publishedServiceIds.current.has(service.id)).map((service) => {
+    const servicePrices = services.filter((service) => publishedServiceIds.current.has(service.id)
+      && editPlan.changedServiceIds.includes(service.id)).map((service) => {
       const currentPrice = pricing(service);
       return { id: service.id, price_min_cents: currentPrice.min_cents, price_max_cents: currentPrice.max_cents,
         pricing_basis: currentPrice.basis, contact_for_pricing: currentPrice.contact, currency_code: currency };
     });
+    return {
+      content: editPlan.content,
+      ...(editPlan.hasPricingOrAvailability ? { routine: { ...price, currency, status: form.acceptanceStatus,
+        availability: form.availabilityWindows, services: servicePrices } } : {}),
+      ...(hasAcceptedProfessionalTerms ? { attestationVersion: PROFESSIONAL_ATTESTATION_VERSION } : {}),
+    };
+  }
+
+  function editFailure(code: string) {
+    if (code === "website_review_attestation_required") {
+      showValidationErrors({ terms: publicationCopy.reviewTerms });
+      return publicationCopy.reviewTerms;
+    }
+    if (code === "website_content_blocked") return publicationCopy.blocked;
+    if (code === "invalid_website_content") return publicationCopy.invalidContent;
+    if (code === "website_review_already_pending") return publicationCopy.pendingMaterial;
+    if (code === "conflict") return publicationCopy.conflict;
+    if (code === "network") return publicationCopy.uncertain;
+    if (code === "unauthorized") return publicationCopy.sessionExpired;
+    return publicationCopy.failed;
+  }
+
+  function finishWebsiteSave(saved: WebsiteEditResult, delayed: boolean) {
+    setProfileVersion(saved.updated_at);
+    setPropagationDelayed(delayed);
+    if (saved.review_requested) {
+      setWebsiteReviewStatus("pending");
+      setHasAcceptedProfessionalTerms(false);
+    }
+    const message = saved.review_requested
+      ? saved.published ? publicationCopy.mixedSaved : publicationCopy.reviewQueued
+      : saved.published ? publicationCopy.routineSaved : publicationCopy.noChanges;
+    setFeedback(delayed ? [saved.review_requested && publicationCopy.reviewQueued, publicationCopy.delayed].filter(Boolean).join(" ") : message);
+    setFeedbackType("success");
+  }
+
+  async function saveRoutineChanges() {
+    if (!user || !profileVersion || saveInFlight.current || saveConflict || approvalStatus === "suspended") return;
+    const previous = JSON.parse(savedFormSnapshot) as { form: ProfessionalFormState; services: ServiceDraft[] };
+    const invalidPrice = (fields: typeof previous.form | ServiceDraft) => !fields.contactForPricing &&
+      ((fields.priceFrom && dollarsToCents(fields.priceFrom) == null) || (fields.priceTo && dollarsToCents(fields.priceTo) == null));
+    if (editPlan.hasPricingOrAvailability && (invalidPrice(form) || services.some((row) =>
+      editPlan.changedServiceIds.includes(row.id) && invalidPrice(row)))) {
+      setFeedback(publicationCopy.routineFailed);
+      setFeedbackType("error");
+      return;
+    }
     saveInFlight.current = true;
     setIsSaving(true);
     setFeedback(null);
+    setFieldErrors({});
     try {
-      const result = await saveProfessionalSection({
-        action: "routine", version: profileVersion,
-        routine: { ...price, currency, status: form.acceptanceStatus, availability: form.availabilityWindows, services: servicePrices },
-      });
+      const result = await saveProfessionalSection({ action: "website_edits", version: profileVersion, edits: websiteEdits() });
       if (result.error) {
         if (["conflict", "network"].includes(result.error.code)) setSaveConflict(true);
-        setFeedback(result.error.code === "conflict" ? publicationCopy.conflict
-          : result.error.code === "network" ? publicationCopy.uncertain
-          : result.error.code === "unauthorized" ? publicationCopy.sessionExpired
-          : publicationCopy.routineFailed);
+        setFeedback(editFailure(result.error.code));
         setFeedbackType("error");
         return;
       }
-      setProfileVersion((result.data as { updated_at: string }).updated_at);
-      const previous = JSON.parse(savedFormSnapshot.current) as { form: ProfessionalFormState; services: ServiceDraft[] };
       const copyPricing = (fields: Pick<ServiceDraft, "priceFrom" | "priceTo" | "pricingBasis" | "currencyCode" | "contactForPricing">) => ({
         priceFrom: fields.priceFrom, priceTo: fields.priceTo, pricingBasis: fields.pricingBasis,
         currencyCode: fields.currencyCode, contactForPricing: fields.contactForPricing,
       });
-      previous.form = { ...previous.form, ...copyPricing(form), acceptanceStatus: form.acceptanceStatus, availabilityWindows: form.availabilityWindows };
+      previous.form = { ...previous.form, ...copyPricing(form), acceptanceStatus: form.acceptanceStatus,
+        availabilityWindows: form.availabilityWindows, availabilityDetails: form.availabilityDetails,
+        bio: form.bio, coachingStyle: form.coachingStyle, languages: form.languages, introduction: form.introduction };
       previous.services = previous.services.map((savedService) => {
         const editedService = services.find((entry) => entry.id === savedService.id && publishedServiceIds.current.has(entry.id));
         return editedService ? { ...savedService, ...copyPricing(editedService) } : savedService;
       });
-      savedFormSnapshot.current = JSON.stringify(previous);
-      setIsDirty(snapshot !== savedFormSnapshot.current);
-      setPropagationDelayed(result.propagation === "delayed");
-      setFeedback(result.propagation === "delayed" ? publicationCopy.delayed : publicationCopy.routineSaved);
-      setFeedbackType("success");
+      setSavedFormSnapshot(JSON.stringify(previous));
+      finishWebsiteSave(result.data as WebsiteEditResult, result.propagation === "delayed");
     } finally {
       saveInFlight.current = false;
       setIsSaving(false);
@@ -1429,7 +1476,7 @@ export function ProfessionalProfileEditor() {
 
       const countryCode = normalizeCountryCode(form.countryCode);
       const currencyCode = normalizeCurrencyCode(form.currencyCode, getDefaultCurrencyCode(countryCode));
-      const savedSnapshot = JSON.parse(savedFormSnapshot.current) as { form: ProfessionalFormState; photo: unknown; removeCurrentPhoto: boolean };
+      const savedSnapshot = JSON.parse(savedFormSnapshot) as { form: ProfessionalFormState; photo: unknown; removeCurrentPhoto: boolean };
       const publishLocationSeparately = Boolean(websiteDetails && locationRemainsInRegion);
       const reviewedCity = (publishLocationSeparately ? approvedLocation.current?.city : form.city)?.trim() || null;
       const reviewedArea = (publishLocationSeparately ? approvedLocation.current?.area : form.serviceArea)?.trim() || null;
@@ -1566,14 +1613,14 @@ export function ProfessionalProfileEditor() {
         if (localeUpdate.error) throw localeUpdate.error;
       }
       mutationMayHaveCommitted = true;
-      const result = await saveProfessionalSection({
-        action: hasPublishedProfile ? "profile_review" : "profile", version: profileVersion,
-        profile: { profile: profilePayload, photo: photoPayload, categories: categoryPayload,
-          location: locationPayload, services: servicePayload, credentials: credentialRows,
-          submit: nextStatus === "pending_review", attestationVersion: PROFESSIONAL_ATTESTATION_VERSION, country: countryCode },
-      });
+      const proposal = { profile: profilePayload, photo: photoPayload, categories: categoryPayload,
+        location: locationPayload, services: servicePayload, credentials: credentialRows,
+        submit: nextStatus === "pending_review", attestationVersion: PROFESSIONAL_ATTESTATION_VERSION, country: countryCode };
+      const result = await saveProfessionalSection(hasPublishedProfile
+        ? { action: "website_edits", version: profileVersion, edits: { ...websiteEdits(), proposal } }
+        : { action: "profile", version: profileVersion, profile: proposal });
       if (result.error) {
-        mutationMayHaveCommitted = !["conflict", "save_failed", "unauthorized", "invalid_request"].includes(result.error.code);
+        mutationMayHaveCommitted = result.error.code === "network";
         if (result.error.code === "conflict" || result.error.code === "network") setSaveConflict(true);
         throw new Error(result.error.code);
       }
@@ -1583,7 +1630,7 @@ export function ProfessionalProfileEditor() {
       if (hasPublishedProfile) {
         const reviewedSnapshot = JSON.parse(snapshot);
         if (websiteDetails) {
-          for (const key of ["introduction", ...websiteLinkFields.map(([, key]) => key)] as const) {
+          for (const [, key] of websiteLinkFields) {
             reviewedSnapshot.form[key] = savedSnapshot.form[key];
           }
           if (publishLocationSeparately) {
@@ -1594,13 +1641,10 @@ export function ProfessionalProfileEditor() {
           reviewedSnapshot.photo = savedSnapshot.photo;
           reviewedSnapshot.removeCurrentPhoto = savedSnapshot.removeCurrentPhoto;
         }
-        savedFormSnapshot.current = JSON.stringify(reviewedSnapshot);
+        setSavedFormSnapshot(JSON.stringify(reviewedSnapshot));
         resetSavedFormSnapshot.current = false;
-        setWebsiteReviewStatus("pending");
-        setHasAcceptedProfessionalTerms(false);
-        setFeedback(publicationCopy.reviewQueued);
-        setFeedbackType("success");
-        setIsDirty(snapshot !== savedFormSnapshot.current);
+        finishWebsiteSave(result.data as WebsiteEditResult, result.propagation === "delayed");
+        setIsDirty(snapshot !== JSON.stringify(reviewedSnapshot));
         return;
       }
       const saved = result.data as { profile: TrainerProfileRow; status: TrainerProfileStatusRow; locationId: string | null; credentials: CertificationRow[] };
@@ -1699,8 +1743,7 @@ export function ProfessionalProfileEditor() {
         if (cleanupResult.error) console.warn("An incomplete credential upload could not be cleaned up.");
       }
       console.warn("Professional profile save failed.", { category: "save_or_conflict" });
-      setFeedback(committed ? publicationCopy.delayed : error instanceof Error && error.message === "unauthorized" ? publicationCopy.sessionExpired : error instanceof Error && error.message === "conflict" ? publicationCopy.conflict
-        : error instanceof Error && error.message === "network" ? publicationCopy.uncertain : publicationCopy.failed);
+      setFeedback(committed ? publicationCopy.delayed : editFailure(error instanceof Error ? error.message : "save_failed"));
       setFeedbackType("error");
     } finally {
       saveInFlight.current = false;
@@ -1794,7 +1837,7 @@ export function ProfessionalProfileEditor() {
                 <FieldError name="introduction" errors={fieldErrors} translate={t} />
               </label>
             ) : null}
-            <label id="profile-field-bio" className="field field-full"><span className="field-label">{websiteDetails ? publicationCopy.reviewedBio : t("Bio")} <span aria-hidden="true">*</span></span><span className="field-help">{t("Tell clients who you help, what you specialize in, and what it is like to work with you. Recommended: 100-500 words.")}</span><textarea rows={7} value={form.bio} onChange={(event) => setForm((current) => ({ ...current, bio: event.target.value }))} placeholder={t("Describe your clients, approach, and the experience you create.")} /><span className="field-help">{bioWordCount} {t("words")}</span><FieldError name="bio" errors={fieldErrors} translate={t} /></label>
+            <label id="profile-field-bio" className="field field-full"><span className="field-label">{websiteDetails ? publicationCopy.reviewedBio : t("Bio")} <span aria-hidden="true">*</span></span><span className="field-help">{hasPublishedProfile ? publicationCopy.routineHelp : t("Tell clients who you help, what you specialize in, and what it is like to work with you. Recommended: 100-500 words.")}</span><textarea rows={7} maxLength={hasPublishedProfile ? 4000 : undefined} value={form.bio} onChange={(event) => setForm((current) => ({ ...current, bio: event.target.value }))} placeholder={t("Describe your clients, approach, and the experience you create.")} /><span className="field-help">{bioWordCount} {t("words")}</span><FieldError name="bio" errors={fieldErrors} translate={t} /></label>
           </div>
         ) : null}
       </article>
@@ -1837,6 +1880,9 @@ export function ProfessionalProfileEditor() {
         />
         {expandedSections.offer ? <div className="professional-section-body">
           <div id="profile-field-specialties"><CategorySpecialties profileId={publicProfileId || null} locale={locale} stageChanges={hasPublishedProfile} initialServices={categoryMemberships} onCatalog={setCategoryCatalog} onChange={memberships => {
+            // Opening this section echoes the loaded rows. Keep the saved
+            // specialty mapping intact until the professional edits them.
+            if (hasPublishedProfile && memberships === categoryMemberships) return;
             setCategoryMemberships(memberships);
             const featured = memberships.find(row => row.is_primary);
             setForm(current => ({ ...current, primaryCategoryStableId: featured?.category_slug ?? '',
@@ -2076,21 +2122,36 @@ export function ProfessionalProfileEditor() {
       </article>
 
       <article className="panel profile-form-section" aria-labelledby="submit-heading">
-        <div className="section-head section-head-compact"><div className="eyebrow">{t("Preview and submit")}</div><h3 id="submit-heading" className="section-title section-title-compact">{t("Review your profile before it goes to Elevare.")}</h3></div>
+        <div className="section-head section-head-compact"><div className="eyebrow">{t("Preview and submit")}</div><h3 id="submit-heading" className="section-title section-title-compact">{hasPublishedProfile ? publicationCopy.editHeading : t("Review your profile before it goes to Elevare.")}</h3></div>
         <div className="profile-completeness"><div className="profile-completeness-head"><strong>{t("Profile")} {completeness.percent}% {t("complete")}</strong><span>{completeness.missing.length === 0 ? t("Ready to submit") : `${completeness.missing.length} ${t(completeness.missing.length === 1 ? "item left" : "items left")}`}</span></div><div className="profile-progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={completeness.percent}><span style={{ width: `${completeness.percent}%` }} /></div>{completeness.missing.length > 0 ? <div className="profile-completeness-actions"><span className="field-help">{t("Complete these profile basics:")}</span>{completeness.items.filter((item) => !item.complete).map((item) => <button key={item.id} type="button" className="profile-completeness-item" onClick={() => focusCompletenessItem(item.section, item.id)}>{t(item.label)}<span aria-hidden="true">→</span></button>)}</div> : <p className="field-help">{t("Your profile has the information needed for review. Optional sections can still help clients understand your work.")}</p>}</div>
         <button type="button" className="button button-secondary" onClick={() => setIsPreviewing((current) => !current)}>{t(isPreviewing ? "Hide profile preview" : "Preview public profile")}</button>
         {isPreviewing ? <div className="professional-private-preview"><span className="meta-pill">{t("Private preview")}</span><div className="professional-preview-grid">{previewPhoto ? <img src={previewPhoto} alt={t("Private profile preview")} /> : <div className="profile-photo-placeholder">{t("Photo preview")}</div>}<div><h3>{form.displayName || t("Your name")}</h3><p className="professional-title-copy">{form.professionalTitle || t("Your professional title")}</p><p>{form.bio || t("Your bio will appear here.")}</p><div className="tag-row">{form.selectedSpecialties.slice(0, 6).map((specialty) => <span key={specialty} className="tag-chip">{specialtyLabel(specialty)}</span>)}</div></div></div>{activePreviewServices.length > 0 ? <div className="grid-3">{activePreviewServices.map((service) => <div key={service.id} className="nested-editor-card"><strong>{service.name}</strong><p>{service.description || t("Service details")}</p></div>)}</div> : null}</div> : null}
+        {hasPublishedProfile ? <p className="field-help">{publicationCopy.termsHint}</p> : null}
         <label id="profile-field-terms" className="checkbox-row professional-attestation"><input type="checkbox" checked={hasAcceptedProfessionalTerms} onChange={(event) => setHasAcceptedProfessionalTerms(event.target.checked)} /><span>{t(PROFESSIONAL_ATTESTATION_TEXT)} {t("I understand that marketplace approval does not establish legal authorization in every jurisdiction. I agree to the")} <a href={localizePathname("/terms-of-service/", locale)}>{t("Terms of Service")}</a> {t("and acknowledge the")} <a href={localizePathname("/privacy-policy/", locale)}>{t("Privacy Policy")}</a>.</span></label><FieldError name="terms" errors={fieldErrors} translate={t} />
         {hasPublishedProfile ? <p className="field-help">{publicationCopy.routineHelp}</p> : null}
         {websiteDetails ? <p className="field-help">{publicationCopy.detailsHelp}</p> : null}
-        {websiteReviewStatus === "pending" && feedback !== publicationCopy.reviewQueued ? <p role="status">{publicationCopy.reviewQueued}</p> : null}
+        {websiteReviewStatus === "pending" && !feedback?.includes(publicationCopy.reviewQueued) && feedback !== publicationCopy.mixedSaved
+          ? <p role="status">{publicationCopy.existingReview}</p> : null}
         {websiteReviewStatus === "rejected" ? <p role="status">{publicationCopy.reviewRejected}</p> : null}
         <div className="form-actions"><div className="button-row">
-          {websiteDetails ? <button type="button" className="button button-primary" onClick={savePublicDetails} disabled={isSaving || saveConflict}>{publicationCopy.saveDetails}</button> : null}
-          {hasPublishedProfile
-            ? <button type="button" className="button button-primary" onClick={saveRoutineChanges} disabled={isSaving || saveConflict}>{publicationCopy.saveRoutine}</button>
-            : <button type="button" className="button button-secondary" onClick={() => handleSave("draft")} disabled={isSaving || saveConflict}>{t(isSaving ? "Saving..." : "Save draft")}</button>}
-          <button type="button" className={`button ${hasPublishedProfile ? "button-secondary" : "button-primary"}`} onClick={() => handleSave("pending_review")} disabled={isSaving || saveConflict}>{t(isSaving ? "Submitting..." : hasPublishedProfile ? "Submit updates for review" : "Submit for review")}</button>
+          {hasPublishedProfile ? <>
+            {editPlan.hasMaterial && websiteReviewStatus !== "pending" ? (
+              <button type="button" className="button button-primary" onClick={() => handleSave("pending_review")} disabled={isSaving || saveConflict}>
+                {editPlan.hasRoutine ? publicationCopy.mixedAction : t("Submit updates for review")}
+              </button>
+            ) : null}
+            {editPlan.hasRoutine || (!editPlan.hasMaterial && !editPlan.hasDetails) ? (
+              <button type="button" className={editPlan.hasMaterial ? "button button-secondary" : "button button-primary"}
+                onClick={saveRoutineChanges} disabled={isSaving || saveConflict || !editPlan.hasRoutine}>
+                {editPlan.hasMaterial ? publicationCopy.saveSeparate : publicationCopy.saveRoutine}
+              </button>
+            ) : null}
+            {websiteDetails && editPlan.hasDetails ? <button type="button" className="button button-secondary" onClick={savePublicDetails} disabled={isSaving || saveConflict}>{publicationCopy.saveDetails}</button> : null}
+            {editPlan.hasMaterial && websiteReviewStatus === "pending" ? <p>{publicationCopy.pendingMaterial}</p> : null}
+          </> : <>
+            <button type="button" className="button button-secondary" onClick={() => handleSave("draft")} disabled={isSaving || saveConflict}>{t(isSaving ? "Saving..." : "Save draft")}</button>
+            <button type="button" className="button button-primary" onClick={() => handleSave("pending_review")} disabled={isSaving || saveConflict}>{t(isSaving ? "Submitting..." : "Submit for review")}</button>
+          </>}
         </div><p role="status" aria-live="polite">{isSaving ? publicationCopy.saving : null}</p>
       {propagationDelayed ? <button type="button" className="button button-secondary" onClick={() => void retryPropagation()}>{publicationCopy.retry}</button> : null}
       {saveConflict ? <button type="button" className="button button-secondary" onClick={() => { setSaveConflict(false); setReloadVersion((value) => value + 1); }}>{publicationCopy.reload}</button> : null}

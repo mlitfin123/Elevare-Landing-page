@@ -8,13 +8,54 @@ The authoritative website is `website/` in the Elevare repository. Elevare is op
 
 Roll out this additive migration before deploying the website reader, after staging checks with a website-eligible profile that lacks app category approval. Confirm the profile, directory, categories and aliases agree, the old projections are unchanged, and roles other than the service role cannot read the new projection. A website rollback can return to the previous reader without changing approvals or removing the new database objects. The private website views preserve the underlying definitions at migration time; review both view stacks when changing shared public fields or redaction policy later.
 
-Only the server's secondary-project service client can select this view. Authenticated website writes use the caller's bearer token, existing RLS, moderation guards and credential audit triggers. The atomic save RPC has invoker rights and fixed table/field allowlists; it cannot accept approval, verification, publication or administrative fields. It locks the owner's parent profile and checks `updated_at` before writing all sections in one transaction.
+Only the server's secondary-project service client can select the website view. Owner writes use the caller's bearer token. The new `marketplace_save_website_edits` RPC runs with definer rights, locks the authenticated owner's profile, checks its version, live listing and verification, and accepts a narrow set of publication fields. The owner cannot supply a moderation decision, a prior value, a verification flag or a list of superseded fields.
 
-On the website, an already published professional can save availability and profile or existing-service prices immediately. New profiles still use the initial attested review workflow. Changes to profile claims, categories, credentials, photos, location, links and service descriptions or membership are submitted separately. The proposal remains private while the public listing reads the approved records. Routine saves continue while a proposal is pending.
+### What goes live
 
-Review proposed edits under **Category Reviews → Website profile changes** in Elevare Admin. Approve the exact submitted proposal after recording the identity, credential and service evidence checks, or reject it with a note. A changed live profile or scope revision requires resubmission. Approval updates content and records the existing scope review in one transaction. Changed credential evidence remains unverified until the separate credential verification step. Rejection leaves the live records untouched.
+- Ordinary bio, introduction, experience narrative, coaching approach, known language names and availability text can publish immediately. The database screens changed clauses in English, Spanish and Portuguese. It blocks prohibited contact details, solicitation and inappropriate text. New claims, ambiguous qualifications and unrecognized language entries go to review. These rules are heuristic. A change inside a sentence containing a credential can trigger review even for a typo.
+- The website reads routine text from the restricted `website_profile_listing.profile_details` table after listing eligibility checks. The shared app profile retains its own content. A different underlying app value takes precedence over the website override for that field. Website introduction, photos, links and same-region details continue to use the website listing layer. The editor saves the introduction with the bio.
+- The established routine writer still handles prices on existing offerings, acceptance status and availability windows. The owner can save routine fields separately while assembling a material submission. Combined submissions commit atomically after validation and attestation. A failed submission saves neither part.
+- Initial applications, titles, identity, credentials, qualifications, numeric years of experience, categories, specialties, new services, service descriptions and other sensitive changes still require review. Claims in text do not grant a verified credential, service category or consultation eligibility.
 
-Install `202612090002_website_profile_revisions.sql` and `202612090003_website_profile_scope_review_contract.sql` before releasing the website and admin changes. Rehearse the migrations against the linked schema with a rollback and run `node tests/integration/website-profile-revisions.mjs` from `website/` with PGlite. Set `WEBSITE_PROFILE_LEGACY_SCOPE=1` to exercise the production scope-review signature. Keep the private review schema off the Data API's exposed schemas. An old open website editor must reload before it can edit an already published profile.
+### Review operations
+
+Use **Category Reviews → Website profile changes** in Elevare Admin. The existing list and decision RPC signatures are unchanged. Review the exact submitted changes and record the identity, certification and offering checks. Route regulated claims through the existing specialized process. Approval of profile text never verifies a credential. Rejection leaves the live records untouched.
+
+Routine updates advance the base of a still-current revision. The list and decision functions both exclude any superseded fields. A new claim can amend a current proposal and changes its ID so the reviewer must reload. A second full category/service/credential submission waits until the first is resolved. A fully superseded text-only revision appears stale. Reject it with a note rather than approving it. Never bulk-approve old revisions. A changed scope or unrelated change to the profile version requires a new review.
+
+### Rollout of the content editor
+
+1. Rehearse on a nonproduction copy of the **secondary marketplace** project with the four website profile migrations from `202612090001` through `202612090004`. Keep the review and listing schemas private. Run the checks below before and after applying the new file. Before installation expect the two table names, the original save and review functions, and a null result for the new save function. Keep the initial pending count for comparison.
+
+   ```sql
+   select to_regclass('website_profile_listing.profile_details'),
+          to_regclass('website_profile_review.revisions'),
+          to_regprocedure('public.marketplace_save_website_routine(timestamptz,jsonb)'),
+          to_regprocedure('public.marketplace_save_website_profile_details(timestamptz,jsonb)'),
+          to_regprocedure('public.marketplace_request_website_profile_review(timestamptz,jsonb)'),
+          to_regprocedure('public.marketplace_list_website_profile_reviews()'),
+          to_regprocedure('public.marketplace_decide_website_profile_review(uuid,text,jsonb,text,text)'),
+          to_regprocedure('public.marketplace_save_website_edits(timestamptz,jsonb)');
+   select count(*) from website_profile_review.revisions where status = 'pending';
+   ```
+
+2. Run only [the incremental migration](../../supabase/migrations/202612220001_website_profile_content_edits.sql) as the migration owner. The file includes its transaction and schema reload. Stop on a contract mismatch and compare the deployed function definitions with the prerequisites. Do not replay the old migrations.
+3. Test the website against the migrated staging project with an approved fixture account. Submit a mixed edit, then a newer routine edit. Verify all three localized public pages, the pending diff and the final approval. Check that Admin displays text-only changes including `website_introduction`, shows unchanged services and credentials correctly, rejects stale submissions and requires evidence. If the dashboard filters unfamiliar fields, update its display before releasing this flow.
+4. After explicit release authorization, verify the secondary production project, currently `cnfqpfynjpwlzdtblzps`. Repeat steps 1 and 2 using its SQL editor with the complete file, once. Record the applied version in the project's migration tracking process. Confirm the new RPC resolves, the queue is intact and the old site can still read profiles.
+5. Publish the reviewed website commit to the production branch `main` of `mlitfin123/Elevare-Landing-page`. Wait for the connected Vercel project `elevare-landing-page` to finish the build from `website/`. No new environment variables are required. Verify the deployed commit and read existing profiles at `/professionals/{slug}/`, `/es/professionals/{slug}/` and `/pt-br/professionals/{slug}/`. Check the publication outbox worker for failures. Production test edits require separate authorization.
+6. For a website regression, restore the previous Vercel deployment and retain the database migration and content. Older editors may show the underlying app text. Avoid using the old form for new narrative edits until the updated editor is restored. Do not drop the new columns or change pending records during rollback.
+
+### Local checks
+
+From `website/`, run `npm run typecheck`, `npm test`, `npm run lint` and `npm run build`. In a PowerShell window with PGlite available to Node (or `PGLITE_MODULE_PATH` set to its package directory), run the isolated integration checks for both scope contracts.
+
+```powershell
+foreach ($legacy in '0', '1') {
+  $env:WEBSITE_PROFILE_LEGACY_SCOPE = $legacy
+  node tests/integration/website-profile-revisions.mjs
+  if ($LASTEXITCODE -ne 0) { throw "Profile integration failed" }
+}
+```
 
 Emails, private phones, client data, auth metadata, moderation notes, evidence/storage paths, background-check details, insurance documents, exact coordinates and postcodes are absent from the public contract. Professional and service IDs remain because existing save, inquiry and reporting actions need them. Account/auth/location/credential UUIDs are omitted or replaced with display-local identifiers. Authenticated raw-table policies are preserved for existing owner/inquiry workflows; anonymous raw-profile access and direct legacy public-view access are revoked. This does not replace the separate full-schema RLS audit required before release.
 
