@@ -11,6 +11,7 @@ export const PREVIOUS_CHECKOUT_LEGAL_VERSIONS = {
 const supportedPairs = [
   PREVIOUS_CHECKOUT_LEGAL_VERSIONS,
   { termsVersion: "2026-11-28", privacyVersion: "2026-11-28" },
+  { termsVersion: "2026-12-22", privacyVersion: "2026-12-22" },
 ] as const;
 
 export function resolveCheckoutLegalVersions(payload: Record<string, unknown>) {

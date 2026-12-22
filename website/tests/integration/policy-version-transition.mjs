@@ -17,10 +17,10 @@ const security=migration('20260820210000_legal_security_entity_separation.sql');
 const recorder=migration('20260911190000_website_signup_legal_acceptance.sql');
 function table(s,n){const m=s.match(new RegExp(`create table if not exists public\\.${n} \\([\\s\\S]*?\\n\\);`));assert.ok(m,n);return m[0];}
 function fn(s,n){const m=s.match(new RegExp(`create or replace function public\\.${n}\\([\\s\\S]*?\\$\\$;`));assert.ok(m,n);return m[0];}
-const oldPair={termsVersion:'2026-09-07',privacyVersion:'2026-09-11'},newPair={termsVersion:'2026-11-28',privacyVersion:'2026-11-28'};
+const oldPair={termsVersion:'2026-09-07',privacyVersion:'2026-09-11'},novemberPair={termsVersion:'2026-11-28',privacyVersion:'2026-11-28'},newPair={termsVersion:'2026-12-22',privacyVersion:'2026-12-22'};
 const db=new PGlite(),checks=[],tmp=fs.mkdtempSync(path.join(os.tmpdir(),'elevare-policy-'));
 const check=async(n,f)=>{await f();checks.push(n);console.log('PASS '+n);};
-async function signup(pair,date='2026-11-28T12:00:00Z'){
+async function signup(pair,date='2026-12-22T12:00:00Z'){
  const id=randomUUID(),data={legal_acceptance:true,legal_acceptance_source:'website_signup',terms_version:pair.termsVersion,privacy_version:pair.privacyVersion,age_18_plus:true,age_attestation_version:'2026-08-20',role:'client'};
  await db.exec('savepoint signup_attempt');try{await db.query('insert into auth.users(id,raw_user_meta_data,created_at) values($1,$2::jsonb,$3::timestamptz)',[id,JSON.stringify(data),date]);await db.exec('release savepoint signup_attempt');return id;}catch(e){await db.exec('rollback to savepoint signup_attempt; release savepoint signup_attempt');throw e;}
 }
@@ -57,15 +57,18 @@ try{
  await check('old signup works before new policy registration',async()=>{legacy=await signup(oldPair);assert.equal(await count(legacy),2);});
  await check('new signup before registration would block; registration-first is required',async()=>{await assert.rejects(signup(newPair),/Confirm the Terms/);});
  // Rehearsal only: candidate SQL inside a transaction that is always rolled back.
- const registration=migration('20261128233000_register_web_analysis_privacy.sql').replace(/^begin;\s*$/m,'').replace(/^commit;\s*$/m,'');
+ const november=migration('20261128233000_register_web_analysis_privacy.sql').replace(/^begin;\s*$/m,'').replace(/^commit;\s*$/m,'');
+ await db.exec(november);
+ const registration=migration('20261222045500_register_website_terms_and_privacy.sql').replace(/^begin;\s*$/m,'').replace(/^commit;\s*$/m,'');
  await db.exec(registration);await db.exec(registration);
+ await check('November pages can still record the versions they displayed',async()=>{assert.equal(await count(await signup(novemberPair)),2);});
  await check('repeat registration leaves old signup and original acceptance intact',async()=>{assert.equal(await count(await signup(oldPair)),2);assert.equal(await count(legacy),2);});
  await check('new signup records both exact versions with archive links',async()=>{
   const id=await signup(newPair);assert.equal(await count(id),2);
   const r=(await db.query('select * from public.user_legal_acceptance_history where auth_user_id=$1',[id])).rows[0];
   assert.equal(r.terms_version,newPair.termsVersion);assert.equal(r.privacy_version,newPair.privacyVersion);assert.ok(r.terms_document_version_id&&r.privacy_document_version_id);
  });
- await check('future-effective policy is rejected before its effective date',async()=>{await assert.rejects(signup(newPair,'2026-11-27T23:59:59Z'),/Confirm the Terms/);});
+ await check('future-effective policy is rejected before its effective date',async()=>{await assert.rejects(signup(newPair,'2026-12-21T23:59:59Z'),/Confirm the Terms/);});
  const evidence=async()=>(await db.query('select * from public.user_legal_acceptances where user_id=(select id from public.users where auth_id=$1) order by document_key',[legacy])).rows;
  const before=await evidence();
  await check('rollback to old signup versions preserves historical acceptance',async()=>{assert.equal(await count(await signup(oldPair)),2);assert.deepEqual(await evidence(),before);});
@@ -86,7 +89,7 @@ try{
  for(const kind of ['stage-analysis','quick-analysis']){
   const out=path.join(tmp,kind+'.cjs');await build({entryPoints:[path.join(root,`app/api/${kind}/checkout/route.ts`)],bundle:true,platform:'node',format:'cjs',outfile:out,tsconfig:path.join(root,'tsconfig.json'),plugins:[plugin],logLevel:'silent'});
   const handler=require(out).POST;
-  for(const product of kind==='stage-analysis'?['posing_analysis','complete_stage_analysis']:['physique_analysis'])for(const [label,pair] of [['legacy-unversioned',undefined],['old-explicit',oldPair],['new-explicit',newPair]]){
+  for(const product of kind==='stage-analysis'?['posing_analysis','complete_stage_analysis']:['physique_analysis'])for(const [label,pair] of [['legacy-unversioned',undefined],['old-explicit',oldPair],['november',novemberPair],['new-explicit',newPair]]){
    await check(`${product}: ${label} checkout succeeds and preserves policy pair`,async()=>{
     const payload={analysisMode:'competition_prep',division:"Men's Physique",competitionStatus:'assessing',weeksOut:null,optionalContext:null,ageConfirmed:true,aiConsentConfirmed:true,locale:'en',...(kind==='stage-analysis'?{product}:{}),...(pair?{legalVersions:pair}:{})};
     const response=await handler(new Request(`http://localhost:3000/api/${kind}/checkout/`,{method:'POST',headers:{origin:'http://localhost:3000','content-type':'application/json'},body:JSON.stringify(payload)}));
@@ -96,7 +99,7 @@ try{
    });
   }
   await check(`${kind}: invalid policy pairs reject before payment session creation`,async()=>{
-   for(const legalVersions of [{...newPair,privacyVersion:'unknown'},{termsVersion:oldPair.termsVersion},null]){
+   for(const legalVersions of [{...newPair,privacyVersion:novemberPair.privacyVersion},{...newPair,privacyVersion:'unknown'},{termsVersion:oldPair.termsVersion},null]){
     const n=stripeCalls;const response=await handler(new Request(`http://localhost:3000/api/${kind}/checkout/`,{method:'POST',headers:{origin:'http://localhost:3000','content-type':'application/json'},body:JSON.stringify({legalVersions})}));assert.equal(response.status,409);assert.equal(stripeCalls,n);
    }
   });

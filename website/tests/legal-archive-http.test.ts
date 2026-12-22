@@ -3,7 +3,7 @@ import test from 'node:test';
 import fs from 'node:fs';
 import { GET } from '../app/legal/archive/[document]/[version]/route.ts';
 
-for (const [document, version] of [['terms', '2026-09-07'], ['privacy', '2026-09-11'], ['terms', '2026-11-28'], ['privacy', '2026-11-28']]) {
+for (const [document, version] of [['terms', '2026-09-07'], ['privacy', '2026-09-11'], ['terms', '2026-11-28'], ['privacy', '2026-11-28'], ['terms', '2026-12-22'], ['privacy', '2026-12-22']]) {
   test(`archive route returns exact ${document} ${version} evidence bytes`, async () => {
     const response = await GET(new Request('http://localhost/'), { params: Promise.resolve({ document, version }) });
     assert.equal(response.status, 200);

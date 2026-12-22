@@ -88,7 +88,7 @@ if (isInitialize) {
   await fs.writeFile(manifestPath, manifest);
 } else {
   const existingManifest = await fs.readFile(manifestPath, "utf8");
-  if (existingManifest !== manifest) {
+  if (existingManifest.replace(/\r\n?/g, "\n") !== manifest) {
     throw new Error("Legal archive manifest is stale. Run npm run legal:archive after intentionally versioning the documents.");
   }
 }

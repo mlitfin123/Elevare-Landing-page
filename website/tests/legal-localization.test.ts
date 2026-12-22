@@ -49,3 +49,23 @@ test("legal responses have localized headers and reject unsupported locale segme
   assert.match(response.headers.get("content-type")!, /charset=utf-8/);
   assert.equal((await localizedLegalResponse("privacy", { params: Promise.resolve({ locale: "fr" }) })).status, 404);
 });
+
+for (const locale of ["en", "es-419", "pt-BR"] as const) {
+  test("December terms and privacy include the Elevare disclosures in " + locale, () => {
+    const terms = renderLocalizedLegalDocument("terms",locale,root);
+    const privacy = renderLocalizedLegalDocument("privacy",locale,root);
+    const pricing = terms.split("<h2>8.")[1].split("</section>")[0].split("<p>D. ")[1];
+    for (const clause of ["booking", "pricing", "disclosure", "payments"])
+      assert.equal(pricing.split('data-clause="' + clause + '"').length, 2);
+    for (const clause of ["tax", "permissions", "rights", "privateData", "report"])
+      assert.equal(terms.split('data-clause="' + clause + '"').length, 2);
+    for (const clause of ["mapPrivacy", "contact"])
+      assert.equal(privacy.split('data-clause="' + clause + '"').length, 2);
+    for (const html of [terms,privacy]) {
+      assert.match(html, /data-clause="maps"/);
+      assert.ok(html.includes('href="https://maps.google.com/help/terms_maps/"'));
+      assert.ok(html.includes('href="https://policies.google.com/privacy"'));
+      assert.doesNotMatch(html, /data-revision=|2026-10-27-draft1|Draft for review|Borrador para revisión|Minuta para revisão/);
+    }
+  });
+}

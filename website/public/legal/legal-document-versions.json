@@ -3,19 +3,19 @@
   "documents": [
     {
       "documentKey": "terms_of_service",
-      "version": "2026-11-28",
-      "effectiveDate": "2026-11-28",
-      "archiveFilePath": "/legal/archive/terms/2026-11-28.html",
-      "archivePath": "/legal/archive/terms/2026-11-28/",
-      "sha256": "88d78b67830611b4e1f5bc416ccdba5167bf5bdaa9b95913a35db87b9e82750f"
+      "version": "2026-12-22",
+      "effectiveDate": "2026-12-22",
+      "archiveFilePath": "/legal/archive/terms/2026-12-22.html",
+      "archivePath": "/legal/archive/terms/2026-12-22/",
+      "sha256": "c2343ea9ae20f1265624bb2b75eddee9b59052df83ad7d48ae77c698c27ef827"
     },
     {
       "documentKey": "privacy_policy",
-      "version": "2026-11-28",
-      "effectiveDate": "2026-11-28",
-      "archiveFilePath": "/legal/archive/privacy/2026-11-28.html",
-      "archivePath": "/legal/archive/privacy/2026-11-28/",
-      "sha256": "b63e710b306e37f4b64251816e77bd243e37f011deb0ddfeb3140eecb98cc32f"
+      "version": "2026-12-22",
+      "effectiveDate": "2026-12-22",
+      "archiveFilePath": "/legal/archive/privacy/2026-12-22.html",
+      "archivePath": "/legal/archive/privacy/2026-12-22/",
+      "sha256": "4d153508ee38157fe64e4ba0e7ee3992a174967763bb0f8374848f3e7a8272a4"
     }
   ]
 }
